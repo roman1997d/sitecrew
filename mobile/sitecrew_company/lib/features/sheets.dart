@@ -32,6 +32,17 @@ Future<void> showWorkerProfile(BuildContext context, Person person) {
   return _sheet(context, _WorkerProfileSheet(person: person));
 }
 
+Future<bool> showInviteSheet(BuildContext context, Person person) async {
+  final sent = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Palette.card,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    builder: (context) => _InviteSheet(person: person),
+  );
+  return sent == true;
+}
+
 Future<void> _sheet(BuildContext context, Widget child) {
   return showModalBottomSheet(
     context: context,
@@ -308,12 +319,8 @@ class _PersonSheet extends StatelessWidget {
             DeskButton(
               label: 'Send an offer',
               onTap: () async {
-                try {
-                  await session.invite(live);
-                  if (context.mounted) Navigator.of(context).pop();
-                } catch (error) {
-                  session.flash(friendlyError(error));
-                }
+                final sent = await showInviteSheet(context, live);
+                if (sent && context.mounted) Navigator.of(context).pop();
               },
             ),
         ],
@@ -430,6 +437,133 @@ class _PostJobSheetState extends State<_PostJobSheet> {
         ],
       ),
     );
+  }
+}
+
+class _InviteSheet extends StatefulWidget {
+  const _InviteSheet({required this.person});
+
+  final Person person;
+
+  @override
+  State<_InviteSheet> createState() => _InviteSheetState();
+}
+
+class _InviteSheetState extends State<_InviteSheet> {
+  String? _jobId;
+  String? _error;
+  var _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
+    final jobs = session.desk?.jobs.where((job) => job.isOpen).toList() ?? const <SiteJob>[];
+    final selected = _jobId ?? (jobs.isEmpty ? null : jobs.first.id);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Handle(),
+          Text('Invite', style: AppType.text(12, Palette.mute, weight: FontWeight.w600)),
+          Text(widget.person.name, style: AppType.display(26, Palette.ink)),
+          const SizedBox(height: 4),
+          Text(
+            'Select the active job you want to offer to ${widget.person.name}.',
+            style: AppType.text(13, Palette.mute),
+          ),
+          const SizedBox(height: 14),
+          if (jobs.isEmpty)
+            const EmptyNote(title: 'No active jobs', body: 'Post an open job before inviting workers.')
+          else
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const BouncingScrollPhysics(),
+                itemCount: jobs.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final job = jobs[index];
+                  final on = job.id == selected;
+                  return Pressable(
+                    onTap: _busy ? null : () => setState(() => _jobId = job.id),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                      decoration: BoxDecoration(
+                        color: on ? Palette.copperSoft : Palette.paper,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: on ? Palette.copper : Palette.line),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 18,
+                            height: 18,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: on ? Palette.copper : Colors.transparent,
+                              border: Border.all(color: on ? Palette.copper : Palette.faint, width: 1.5),
+                            ),
+                            child: on ? const Icon(Icons.check_rounded, size: 12, color: Colors.white) : null,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(job.title, style: AppType.text(15, Palette.ink, weight: FontWeight.w600)),
+                                Text(
+                                  '${job.city}  ·  ${job.trade}',
+                                  style: AppType.text(12, Palette.mute),
+                                ),
+                                if (job.rate.isNotEmpty) Text(job.rate, style: AppType.text(12, Palette.copper, weight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: AppType.text(13, Palette.rose, weight: FontWeight.w600)),
+          ],
+          if (jobs.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            DeskButton(label: _busy ? 'Sending' : 'Send invite', busy: _busy, onTap: () => _send(jobs, selected)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _send(List<SiteJob> jobs, String? selected) async {
+    final job = jobs.where((item) => item.id == selected).firstOrNull;
+    if (job == null) {
+      setState(() => _error = 'Select an active job before sending the invite.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final session = SessionScope.of(context);
+    try {
+      await session.invite(widget.person, job);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = friendlyError(error);
+      });
+    }
   }
 }
 
@@ -623,12 +757,8 @@ class _WorkerProfileSheetState extends State<_WorkerProfileSheet> {
                   label: 'Invite',
                   filled: true,
                   onTap: () async {
-                    try {
-                      await session.invite(person);
-                      if (context.mounted) Navigator.of(context).pop();
-                    } catch (error) {
-                      session.flash(friendlyError(error));
-                    }
+                    final sent = await showInviteSheet(context, person);
+                    if (sent && context.mounted) Navigator.of(context).pop();
                   },
                 ),
                 const SizedBox(width: 8),

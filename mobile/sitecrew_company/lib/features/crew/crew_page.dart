@@ -196,13 +196,7 @@ class _CrewPageState extends State<CrewPage> {
                     icon: Icons.person_add_alt_rounded,
                     label: 'Invite',
                     filled: true,
-                    onTap: () async {
-                      try {
-                        await session.invite(person);
-                      } catch (error) {
-                        if (mounted) session.flash(friendlyError(error));
-                      }
-                    },
+                    onTap: () => showInviteSheet(context, person),
                   ),
                   const SizedBox(width: 6),
                   _FindAction(

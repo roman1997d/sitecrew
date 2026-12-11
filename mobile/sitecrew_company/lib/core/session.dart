@@ -278,17 +278,11 @@ class CompanySession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> invite(Person person) async {
-    final current = desk;
-    if (current == null) return;
-    final open = current.jobs.where((job) => job.isOpen).toList();
-    if (open.isEmpty) {
-      flash('Open a job before you send an offer.');
+  Future<void> invite(Person person, SiteJob job) async {
+    if (!job.isOpen) {
+      flash('That job is not open.');
       return;
     }
-    final job = person.jobId.isEmpty
-        ? open.first
-        : current.jobs.firstWhere((item) => item.id == person.jobId, orElse: () => open.first);
     if (!preview) {
       final workerId = int.tryParse(person.workerId);
       if (workerId == null) {
