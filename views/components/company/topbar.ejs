@@ -1,7 +1,21 @@
 <header class="company-topbar">
   <div class="company-topbar-intro">
-    <h1>Welcome back, <%= company.name %></h1>
-    <p>Here's what's happening with your projects today.</p>
+    <div class="company-topbar-heading-row">
+      <button
+        type="button"
+        class="company-mobile-menu-btn"
+        id="companyMobileMenuBtn"
+        aria-label="Open menu"
+        aria-controls="companySidebar"
+        aria-expanded="false"
+      >
+        <i class="bi bi-list" aria-hidden="true"></i>
+      </button>
+      <div class="company-topbar-heading-copy">
+        <h1>Welcome back, <%= company.name %></h1>
+        <p>Here's what's happening with your projects today.</p>
+      </div>
+    </div>
   </div>
 
   <div class="company-topbar-tools">
@@ -24,15 +38,15 @@
       <% } %>
     </button>
 
-    <button type="button" class="company-topbar-contacts" id="openContactsJournal" aria-label="Contact journal" title="Contact journal">
+    <button type="button" class="company-topbar-contacts company-topbar-hide-sm" id="openContactsJournal" aria-label="Contact journal" title="Contact journal">
       <i class="bi bi-person-lines-fill"></i>
     </button>
 
-    <a href="#settings" class="company-topbar-avatar" id="companyTopbarAvatar" aria-label="Company profile" data-company-nav="settings">
+    <a href="#settings" class="company-topbar-avatar company-topbar-hide-sm" id="companyTopbarAvatar" aria-label="Company profile" data-company-nav="settings">
       <%= company.initials %>
     </a>
 
-    <button type="button" class="company-topbar-logout" id="companyLogoutBtn" aria-label="Log out" title="Log out">
+    <button type="button" class="company-topbar-logout company-topbar-hide-sm" id="companyLogoutBtn" aria-label="Log out" title="Log out">
       <i class="bi bi-box-arrow-right"></i>
     </button>
   </div>

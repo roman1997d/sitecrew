@@ -1,8 +1,18 @@
-<aside class="company-sidebar">
-  <a href="#dashboard" class="company-sidebar-logo" data-company-nav="dashboard">
-    <span class="company-brand-mark" aria-hidden="true">S</span>
-    <span class="company-brand-text">Site<span>Crew</span></span>
-  </a>
+<aside class="company-sidebar" id="companySidebar" aria-label="Company menu">
+  <div class="company-sidebar-top">
+    <a href="#dashboard" class="company-sidebar-logo" data-company-nav="dashboard">
+      <span class="company-brand-mark" aria-hidden="true">S</span>
+      <span class="company-brand-text">Site<span>Crew</span></span>
+    </a>
+    <button
+      type="button"
+      class="company-sidebar-close"
+      id="companyMobileMenuClose"
+      aria-label="Close menu"
+    >
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
 
   <nav class="company-nav" aria-label="Company navigation">
     <a href="#dashboard" class="active" data-company-nav="dashboard"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a>

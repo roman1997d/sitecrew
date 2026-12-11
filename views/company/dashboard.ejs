@@ -16,6 +16,8 @@
   <link href="/css/company-dashboard.css" rel="stylesheet">
 </head>
 <body class="dash-body company-dash-body">
+  <div class="company-mobile-nav-backdrop" id="companyMobileNavBackdrop" aria-hidden="true"></div>
+
   <div class="company-dashboard">
     <%- include('../components/company/sidebar', {
       company: dashboard.company,
@@ -529,6 +531,32 @@
       </div>
     </div>
   </div>
+
+  <nav class="company-mobile-bottom-nav" aria-label="Primary mobile navigation">
+    <a href="#dashboard" data-company-nav="dashboard" class="is-active">
+      <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+      <span>Home</span>
+    </a>
+    <a href="#jobs" data-company-nav="jobs">
+      <i class="bi bi-briefcase" aria-hidden="true"></i>
+      <span>Jobs</span>
+    </a>
+    <a href="#applicants" data-company-nav="applicants">
+      <i class="bi bi-people" aria-hidden="true"></i>
+      <span>Applicants</span>
+    </a>
+    <a href="#dashboard/messages" data-company-nav="dashboard" data-company-focus="messages">
+      <i class="bi bi-chat-dots" aria-hidden="true"></i>
+      <span>Messages</span>
+      <% if (dashboard.insights.messageCount > 0) { %>
+        <em class="company-mobile-bottom-badge"><%= dashboard.insights.messageCount %></em>
+      <% } %>
+    </a>
+    <button type="button" id="companyMobileMoreBtn" aria-label="More menu">
+      <i class="bi bi-three-dots" aria-hidden="true"></i>
+      <span>More</span>
+    </button>
+  </nav>
 
   <%- include('../partials/api-config') %>
   <script src="/js/company-dashboard.js"></script>

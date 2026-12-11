@@ -983,55 +983,34 @@
   }
 }
 
-@media (max-width: 1180px) {
+/* Tablet: keep sticky sidebar (override dashboard.css collapse) */
+@media (max-width: 1180px) and (min-width: 901px) {
   .company-dashboard {
-    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
   }
 
   .company-sidebar {
     position: sticky;
+    top: 0;
     height: 100vh;
   }
 
   .company-nav {
     grid-template-columns: 1fr;
   }
-}
 
-@media (max-width: 900px) {
-  .company-dashboard {
-    grid-template-columns: 1fr;
-  }
-
-  .company-sidebar {
-    position: static;
-    height: auto;
-  }
-
-  .company-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .company-workspace,
-  .company-stats-row {
-    padding-left: 16px;
-    padding-right: 16px;
+  .company-sidebar-profile {
+    margin-top: auto;
   }
 
   .company-topbar {
-    padding-left: 16px;
-    padding-right: 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 
 @media (max-width: 640px) {
   .company-stats-row {
     grid-template-columns: 1fr 1fr;
-  }
-
-  .company-topbar-tools {
-    flex-wrap: wrap;
-    justify-content: flex-end;
   }
 
   .company-applicant-card {
@@ -2054,5 +2033,269 @@
 @media (max-width: 640px) {
   .company-market-summary {
     grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================
+   Mobile company dashboard shell
+   Desktop (>=901px) stays unchanged. Drawer + bottom nav below.
+   ========================================================= */
+
+.company-mobile-menu-btn,
+.company-sidebar-close,
+.company-mobile-bottom-nav,
+.company-mobile-nav-backdrop {
+  display: none;
+}
+
+.company-sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.company-topbar-heading-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.company-topbar-heading-copy {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .company-dashboard {
+    grid-template-columns: 1fr !important;
+  }
+
+  .company-mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border: 1px solid var(--company-border, #e2e8f0);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--company-navy, #0f172a);
+    cursor: pointer;
+  }
+
+  .company-sidebar-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .company-mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 190;
+    background: rgba(15, 23, 42, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  body.company-mobile-nav-open .company-mobile-nav-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  body.company-mobile-nav-open {
+    overflow: hidden;
+  }
+
+  .company-sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 86vw);
+    height: 100% !important;
+    z-index: 200;
+    transform: translateX(-105%);
+    transition: transform 0.25s ease;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.company-mobile-nav-open .company-sidebar {
+    transform: translateX(0);
+  }
+
+  .company-nav {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 4px;
+  }
+
+  .company-sidebar-profile {
+    margin-top: auto;
+  }
+
+  .company-shell {
+    min-width: 0;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .company-topbar {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    gap: 10px;
+    padding: 12px 14px !important;
+    align-items: center;
+  }
+
+  .company-topbar h1 {
+    font-size: 1.05rem !important;
+    line-height: 1.25;
+  }
+
+  .company-topbar-intro p,
+  .company-topbar-heading-copy p {
+    display: none;
+  }
+
+  .company-topbar-search {
+    display: none;
+  }
+
+  .company-topbar-hide-sm {
+    display: none !important;
+  }
+
+  .company-topbar-tools {
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .company-workspace,
+  .company-stats-row,
+  .company-spa-main {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .company-stats-row {
+    gap: 10px;
+  }
+
+  .company-mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 180;
+    min-height: 64px;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.96);
+    border-top: 1px solid #e2e8f0;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  .company-mobile-bottom-nav a,
+  .company-mobile-bottom-nav button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    min-height: 52px;
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    text-decoration: none;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 2px;
+  }
+
+  .company-mobile-bottom-nav a.is-active,
+  .company-mobile-bottom-nav a.active,
+  .company-mobile-bottom-nav button.is-active {
+    color: #2563eb;
+  }
+
+  .company-mobile-nav-backdrop[hidden] {
+    display: none !important;
+  }
+
+  .company-mobile-bottom-nav i {
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .company-mobile-bottom-badge {
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 18px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .company-modal,
+  .company-post-job-modal,
+  .company-engagement-modal {
+    width: min(100vw - 16px, 720px);
+    max-height: calc(100vh - 24px);
+    margin: 8px auto;
+    border-radius: 16px;
+  }
+
+  .company-form-grid,
+  .company-section-header,
+  .company-team-grid,
+  .company-job-grid,
+  .company-worker-grid,
+  .company-feed-list,
+  .company-market-grid,
+  .company-market-summary {
+    grid-template-columns: 1fr !important;
+  }
+
+  .company-dashboard-grid {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .company-topbar h1 {
+    font-size: 0.98rem !important;
+  }
+
+  .company-stats-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .company-stat-card {
+    padding: 12px;
   }
 }

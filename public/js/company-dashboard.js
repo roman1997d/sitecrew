@@ -3659,7 +3659,63 @@
       const isMainDashboard = navView === 'dashboard' && !navFocus && viewId === 'dashboard' && !focusId;
       const isFocusedDashboard = navView === 'dashboard' && navFocus && viewId === 'dashboard' && navFocus === focusId;
       const isSectionView = navView === viewId && !navFocus;
-      link.classList.toggle('active', isMainDashboard || isFocusedDashboard || isSectionView);
+      const isActive = isMainDashboard || isFocusedDashboard || isSectionView;
+      link.classList.toggle('active', isActive);
+      link.classList.toggle('is-active', isActive);
+    });
+
+    const moreBtn = document.getElementById('companyMobileMoreBtn');
+    if (moreBtn) {
+      const isPrimaryTab =
+        (viewId === 'dashboard' && (!focusId || focusId === 'messages')) ||
+        viewId === 'jobs' ||
+        viewId === 'applicants';
+      moreBtn.classList.toggle('is-active', !isPrimaryTab);
+    }
+  }
+
+  function isCompanyMobileNavViewport() {
+    return window.matchMedia('(max-width: 900px)').matches;
+  }
+
+  function setCompanyMobileNavOpen(open) {
+    const shouldOpen = Boolean(open) && isCompanyMobileNavViewport();
+    document.body.classList.toggle('company-mobile-nav-open', shouldOpen);
+    const menuBtn = document.getElementById('companyMobileMenuBtn');
+    const backdrop = document.getElementById('companyMobileNavBackdrop');
+    if (menuBtn) {
+      menuBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      menuBtn.setAttribute('aria-label', shouldOpen ? 'Close menu' : 'Open menu');
+    }
+    if (backdrop) {
+      backdrop.setAttribute('aria-hidden', shouldOpen ? 'false' : 'true');
+    }
+  }
+
+  function initCompanyMobileNav() {
+    const menuBtn = document.getElementById('companyMobileMenuBtn');
+    const closeBtn = document.getElementById('companyMobileMenuClose');
+    const backdrop = document.getElementById('companyMobileNavBackdrop');
+    const moreBtn = document.getElementById('companyMobileMoreBtn');
+    const sidebar = document.getElementById('companySidebar');
+
+    menuBtn?.addEventListener('click', () => {
+      setCompanyMobileNavOpen(!document.body.classList.contains('company-mobile-nav-open'));
+    });
+    closeBtn?.addEventListener('click', () => setCompanyMobileNavOpen(false));
+    backdrop?.addEventListener('click', () => setCompanyMobileNavOpen(false));
+    moreBtn?.addEventListener('click', () => setCompanyMobileNavOpen(true));
+
+    sidebar?.querySelectorAll('[data-company-nav]').forEach((link) => {
+      link.addEventListener('click', () => setCompanyMobileNavOpen(false));
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setCompanyMobileNavOpen(false);
+    });
+
+    window.addEventListener('resize', () => {
+      if (!isCompanyMobileNavViewport()) setCompanyMobileNavOpen(false);
     });
   }
 
@@ -3685,6 +3741,7 @@
     });
 
     updateCompanyNavState(targetView, focus);
+    setCompanyMobileNavOpen(false);
     document.title = `${COMPANY_VIEW_TITLES[targetView] || 'Dashboard'} | SiteCrew`;
 
     const nextHash = focus ? `#${targetView}/${focus}` : `#${targetView}`;
@@ -3757,6 +3814,7 @@
     button.addEventListener('click', openCompanyMessages);
   });
 
+  initCompanyMobileNav();
   initCompanySpaRouter();
   guardCompanySession();
 })();
