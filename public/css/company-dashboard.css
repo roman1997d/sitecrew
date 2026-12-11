@@ -2270,6 +2270,65 @@
     border-radius: 16px;
   }
 
+  /* Add / edit portfolio item: full-screen like messenger */
+  .company-modal-overlay#companyPostModal {
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  .company-portfolio-modal {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    padding: 12px 12px 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .company-portfolio-modal .company-modal-header {
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+
+  .company-portfolio-modal .company-portfolio-intro {
+    margin-bottom: 4px;
+    font-size: 13px;
+  }
+
+  .company-portfolio-modal .company-job-form-body {
+    padding-right: 2px;
+  }
+
+  .company-portfolio-modal .company-modal-actions {
+    margin: 0 -12px;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .company-portfolio-modal .company-modal-actions .company-secondary-btn,
+  .company-portfolio-modal .company-modal-actions .company-submit-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .company-portfolio-type-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .company-portfolio-modal input,
+  .company-portfolio-modal textarea {
+    font-size: 16px; /* avoid iOS zoom */
+  }
+
+  .company-media-preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   /* Messenger: list ↔ thread (full-screen) */
   .company-modal-overlay#companyMessagesModal {
     padding: 0;

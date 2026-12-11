@@ -7016,12 +7016,31 @@ body.marketplace-ad-preview-open {
   gap: 16px;
 }
 
-.company-post-job-modal .company-job-form {
+.company-post-job-modal .company-job-form,
+.company-portfolio-modal .company-job-form {
   display: flex;
   flex-direction: column;
   min-height: 0;
   flex: 1;
   gap: 0;
+}
+
+.company-portfolio-modal {
+  width: min(720px, 100%);
+  display: flex;
+  flex-direction: column;
+  max-height: min(92vh, 860px);
+  overflow: hidden;
+  padding: 20px 24px 0;
+}
+
+.company-portfolio-modal .company-modal-actions {
+  flex-shrink: 0;
+  margin: 0 -24px;
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--company-border);
+  background: #fff;
+  box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.06);
 }
 
 .company-job-form-body {
