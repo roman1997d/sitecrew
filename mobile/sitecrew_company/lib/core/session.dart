@@ -1,0 +1,405 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'api.dart';
+import 'desk_demo.dart';
+import 'desk_live.dart';
+import 'models.dart';
+import 'parse.dart';
+
+class CompanySession extends ChangeNotifier {
+  CompanySession({ApiClient? api}) : api = api ?? ApiClient();
+
+  final ApiClient api;
+  SharedPreferences? _prefs;
+  Timer? _toastTimer;
+
+  bool ready = false;
+  bool preview = false;
+  bool refreshing = false;
+  String? token;
+  String? toast;
+  CompanyAccount? account;
+  DeskData? desk;
+  List<Person> found = const [];
+
+  bool get signedIn => account != null && desk != null;
+
+  Future<void> boot() async {
+    _prefs ??= await SharedPreferences.getInstance();
+    token = _prefs!.getString('sitecrewCompanyToken');
+    api.token = token;
+    if (token != null && token!.isNotEmpty) {
+      try {
+        await _loadAccount();
+        desk = await LiveDesk.load(api, account!);
+        found = List.of(desk!.suggested);
+        preview = false;
+      } catch (_) {
+        await _clear();
+      }
+    }
+    ready = true;
+    notifyListeners();
+  }
+
+  Future<void> login({required String email, required String password}) async {
+    final data = await api.post('/api/auth/login', body: {
+      'email': email.trim(),
+      'password': password,
+    });
+    final user = asMap(data['user']);
+    if (user['role'] != 'company') {
+      throw ApiException('This desk is for company accounts.');
+    }
+    token = asString(data['token']);
+    if (token!.isEmpty) throw ApiException('Sign-in did not return a session.');
+    api.token = token;
+    await _prefs?.setString('sitecrewCompanyToken', token!);
+    try {
+      await _loadAccount();
+      desk = await LiveDesk.load(api, account!);
+      found = List.of(desk!.suggested);
+      preview = false;
+    } catch (error) {
+      await _clear();
+      rethrow;
+    }
+    notifyListeners();
+  }
+
+  Future<String> sendReset(String email) async {
+    final data = await api.post('/api/auth/forgot-password', body: {'email': email.trim()});
+    return asString(data['message'], fallback: 'If the account exists, the link is on its way.');
+  }
+
+  void enterPreview() {
+    preview = true;
+    token = null;
+    api.token = null;
+    account = demoAccount();
+    desk = demoDesk();
+    found = List.of(desk!.suggested);
+    notifyListeners();
+  }
+
+  Future<void> reload() async {
+    if (account == null) return;
+    refreshing = true;
+    notifyListeners();
+    try {
+      if (preview) {
+        account = demoAccount();
+        desk = demoDesk();
+        found = List.of(desk!.suggested);
+      } else {
+        await _loadAccount();
+        desk = await LiveDesk.load(api, account!);
+        found = List.of(desk!.suggested);
+      }
+    } finally {
+      refreshing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> saveProfile({
+    required String name,
+    required String city,
+    required String website,
+    required String description,
+  }) async {
+    final current = account;
+    if (current == null) return;
+    final next = current.copyWith(name: name, city: city, website: website, description: description);
+    account = next;
+    notifyListeners();
+    if (preview) {
+      flash('Profile saved on this sample.');
+      return;
+    }
+    try {
+      await api.patch('/api/companies/me', body: {
+        'companyName': name,
+        'city': city,
+        'website': website,
+        'description': description,
+      });
+      flash('Profile saved.');
+    } catch (error) {
+      account = current;
+      flash(friendlyError(error));
+      notifyListeners();
+    }
+  }
+
+  Future<bool> decide(Person person, String status) async {
+    final current = desk;
+    if (current == null) return false;
+    final waiting = current.waiting.where((item) => item.id != person.id).toList();
+    var crew = current.crew;
+    if (status == 'accepted' && crew.every((item) => item.workerId != person.workerId)) {
+      crew = [
+        Person(
+          id: person.workerId,
+          workerId: person.workerId,
+          name: person.name,
+          trade: person.trade,
+          place: person.place,
+          jobId: person.jobId,
+          jobTitle: person.jobTitle,
+          availability: 'On the team',
+          score: person.score,
+          photo: person.photo,
+          leader: false,
+          status: 'accepted',
+        ),
+        ...crew,
+      ];
+    }
+    final jobs = current.jobs.map((job) {
+      if (job.id != person.jobId) return job;
+      final nextCount = job.applicants - 1;
+      return job.copyWith(applicants: nextCount < 0 ? 0 : nextCount);
+    }).toList();
+    desk = current.copyWith(waiting: waiting, crew: crew, jobs: jobs);
+    notifyListeners();
+
+    if (!preview) {
+      try {
+        await api.patch('/api/applications/${person.id}/status', body: {'status': status});
+      } catch (error) {
+        desk = current;
+        flash(friendlyError(error));
+        notifyListeners();
+        return false;
+      }
+    }
+    flash(status == 'accepted' ? '${person.name} is on the team.' : '${person.name} was passed.');
+    return true;
+  }
+
+  Future<void> postJob({
+    required String title,
+    required String trade,
+    required String city,
+    required String rate,
+    required String description,
+  }) async {
+    final current = desk;
+    if (current == null) return;
+    if (!preview) {
+      final created = await api.post('/api/jobs', body: {
+        'title': title,
+        'description': description,
+        'city': city,
+        'tradeRequired': trade,
+        'rate': rate,
+        'workersRequired': 1,
+        'status': 'open',
+      });
+      final job = asMap(created['job']);
+      final siteJob = SiteJob(
+        id: asString(job['id'], fallback: '${DateTime.now().millisecondsSinceEpoch}'),
+        title: asString(job['title'], fallback: title),
+        trade: asString(job['trade_required'], fallback: trade),
+        city: asString(job['city'], fallback: city),
+        rate: asString(job['rate'], fallback: rate),
+        status: 'open',
+        applicants: 0,
+        workers: asInt(job['workers_required']) == 0 ? 1 : asInt(job['workers_required']),
+        duration: '',
+        description: description,
+      );
+      desk = current.copyWith(jobs: [siteJob, ...current.jobs]);
+    } else {
+      desk = current.copyWith(jobs: [
+        SiteJob(
+          id: 'local-${DateTime.now().millisecondsSinceEpoch}',
+          title: title,
+          trade: trade,
+          city: city,
+          rate: rate.isEmpty ? 'Rate not set' : rate,
+          status: 'open',
+          applicants: 0,
+          workers: 1,
+          duration: '',
+          description: description,
+        ),
+        ...current.jobs,
+      ]);
+    }
+    flash('Job is on the board.');
+    notifyListeners();
+  }
+
+  Future<void> toggleJob(SiteJob job) async {
+    final current = desk;
+    if (current == null) return;
+    final nextStatus = job.isOpen ? 'closed' : 'open';
+    desk = current.copyWith(
+      jobs: current.jobs.map((item) => item.id == job.id ? item.copyWith(status: nextStatus) : item).toList(),
+    );
+    notifyListeners();
+    if (preview) {
+      flash(nextStatus == 'open' ? 'Job reopened.' : 'Job closed.');
+      return;
+    }
+    try {
+      await api.patch('/api/jobs/${job.id}', body: {'status': nextStatus});
+      flash(nextStatus == 'open' ? 'Job reopened.' : 'Job closed.');
+    } catch (error) {
+      desk = current;
+      flash(friendlyError(error));
+      notifyListeners();
+    }
+  }
+
+  Future<void> searchPeople({required String trade, required String city}) async {
+    final current = desk;
+    if (current == null) return;
+    if (trade.trim().isEmpty && city.trim().isEmpty) {
+      found = List.of(current.suggested);
+      notifyListeners();
+      return;
+    }
+    if (preview) {
+      found = current.suggested.where((person) {
+        final tradeOk = trade.trim().isEmpty || person.trade.toLowerCase().contains(trade.trim().toLowerCase());
+        final cityOk = city.trim().isEmpty || person.place.toLowerCase().contains(city.trim().toLowerCase());
+        return tradeOk && cityOk;
+      }).toList();
+      notifyListeners();
+      return;
+    }
+    found = await LiveDesk.search(api, trade: trade, city: city);
+    notifyListeners();
+  }
+
+  Future<void> invite(Person person) async {
+    final current = desk;
+    if (current == null) return;
+    final open = current.jobs.where((job) => job.isOpen).toList();
+    if (open.isEmpty) {
+      flash('Open a job before you send an offer.');
+      return;
+    }
+    final job = person.jobId.isEmpty
+        ? open.first
+        : current.jobs.firstWhere((item) => item.id == person.jobId, orElse: () => open.first);
+    if (!preview) {
+      final workerId = int.tryParse(person.workerId);
+      if (workerId == null) {
+        flash('This profile cannot be invited yet.');
+        return;
+      }
+      await api.post('/api/jobs/${job.id}/invite', body: {'workerId': workerId});
+    }
+    flash('Offer sent to ${person.name}.');
+  }
+
+  Future<void> openThread(MailThread thread) async {
+    final current = desk;
+    if (current == null) return;
+    var lines = thread.lines;
+    if (!preview) {
+      lines = await LiveDesk.messages(api, thread.id, account?.id ?? '');
+    }
+    desk = current.copyWith(
+      threads: current.threads.map((item) {
+        if (item.id != thread.id) return item;
+        return item.copyWith(lines: lines, unread: 0);
+      }).toList(),
+    );
+    notifyListeners();
+  }
+
+  Future<void> reply(MailThread thread, String body) async {
+    final current = desk;
+    final text = body.trim();
+    if (current == null || text.isEmpty) return;
+    if (!preview) {
+      await api.post('/api/conversations/${thread.id}/messages', body: {'body': text});
+    }
+    final line = MailLine(body: text, mine: true, when: 'Now');
+    desk = current.copyWith(
+      threads: current.threads.map((item) {
+        if (item.id != thread.id) return item;
+        return item.copyWith(lines: [...item.lines, line], preview: text, unread: 0);
+      }).toList(),
+    );
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    if (!preview && token != null) {
+      try {
+        await api.post('/api/auth/logout');
+      } catch (_) {}
+    }
+    await _clear();
+    notifyListeners();
+  }
+
+  void flash(String message) {
+    toast = message;
+    notifyListeners();
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(milliseconds: 2300), () {
+      toast = null;
+      notifyListeners();
+    });
+  }
+
+  Future<void> _loadAccount() async {
+    final data = await api.get('/api/auth/me');
+    final user = asMap(data['user']);
+    if (user['role'] != 'company') {
+      throw ApiException('This account is not a company.');
+    }
+    final profile = asMap(data['profile']);
+    if (profile.isEmpty) throw ApiException('Company profile is missing.');
+    account = CompanyAccount(
+      id: asString(user['id']),
+      email: asString(user['email']),
+      name: asString(profile['company_name'], fallback: 'Your company'),
+      city: asString(profile['city']),
+      headOffice: asString(profile['head_office']),
+      description: asString(profile['description'], fallback: 'Company profile pending.'),
+      website: asString(profile['website']),
+      plan: asString(profile['plan'], fallback: 'free'),
+      verified: profile['verification_status'] == 'approved',
+      trades: asStrings(profile['trades']),
+      logoUrl: resolveMedia(asString(profile['logo'])),
+    );
+  }
+
+  Future<void> _clear() async {
+    token = null;
+    account = null;
+    desk = null;
+    found = const [];
+    preview = false;
+    toast = null;
+    api.token = null;
+    await _prefs?.remove('sitecrewCompanyToken');
+  }
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    super.dispose();
+  }
+}
+
+class SessionScope extends InheritedNotifier<CompanySession> {
+  const SessionScope({required CompanySession session, required super.child, super.key}) : super(notifier: session);
+
+  static CompanySession of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<SessionScope>();
+    assert(scope != null, 'SessionScope is missing');
+    return scope!.notifier!;
+  }
+}
