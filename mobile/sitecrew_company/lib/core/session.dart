@@ -300,6 +300,52 @@ class CompanySession extends ChangeNotifier {
     flash('Offer sent to ${person.name}.');
   }
 
+  Future<String?> startMessage(Person person) async {
+    final current = desk;
+    final company = account;
+    if (current == null || company == null) return null;
+
+    late final String id;
+    if (preview) {
+      final existing = current.threads.where((thread) => thread.name == person.name);
+      if (existing.isNotEmpty) return existing.first.id;
+      id = 'local-${person.workerId}';
+    } else {
+      final workerId = int.tryParse(person.workerId);
+      final companyId = int.tryParse(company.id);
+      if (workerId == null || companyId == null) {
+        flash('This profile cannot be messaged yet.');
+        return null;
+      }
+      final data = await api.post('/api/conversations', body: {
+        'workerId': workerId,
+        'companyId': companyId,
+      });
+      id = asString(asMap(data['conversation'])['id']);
+      if (id.isEmpty) {
+        flash('Could not open the conversation.');
+        return null;
+      }
+    }
+
+    if (current.threads.every((thread) => thread.id != id)) {
+      desk = current.copyWith(threads: [
+        MailThread(
+          id: id,
+          name: person.name,
+          preview: 'New conversation',
+          when: 'Now',
+          unread: 0,
+          photo: person.photo,
+          lines: const [],
+        ),
+        ...current.threads,
+      ]);
+      notifyListeners();
+    }
+    return id;
+  }
+
   Future<void> openThread(MailThread thread) async {
     final current = desk;
     if (current == null) return;

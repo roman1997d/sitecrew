@@ -6,6 +6,7 @@ import '../core/parse.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
+import 'inbox/thread_screen.dart';
 
 Future<void> showAccountSheet(BuildContext context) {
   return _sheet(context, const _AccountSheet());
@@ -554,16 +555,37 @@ class _WorkerProfileSheetState extends State<_WorkerProfileSheet> {
             Text('${person.score} match', style: AppType.text(13, Palette.copper, weight: FontWeight.w600)),
           ],
           const SizedBox(height: 16),
-          DeskButton(
-            label: 'Invite',
-            onTap: () async {
-              try {
-                await session.invite(person);
-                if (context.mounted) Navigator.of(context).pop();
-              } catch (error) {
-                session.flash(friendlyError(error));
-              }
-            },
+          Row(
+            children: [
+              _ProfileAction(
+                icon: Icons.person_add_alt_rounded,
+                label: 'Invite',
+                filled: true,
+                onTap: () async {
+                  try {
+                    await session.invite(person);
+                    if (context.mounted) Navigator.of(context).pop();
+                  } catch (error) {
+                    session.flash(friendlyError(error));
+                  }
+                },
+              ),
+              const SizedBox(width: 8),
+              _ProfileAction(
+                icon: Icons.chat_bubble_outline_rounded,
+                label: 'Message',
+                onTap: () async {
+                  try {
+                    final id = await session.startMessage(person);
+                    if (!context.mounted || id == null) return;
+                    Navigator.of(context).pop();
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: id)));
+                  } catch (error) {
+                    session.flash(friendlyError(error));
+                  }
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -580,6 +602,42 @@ class _WorkerProfileSheetState extends State<_WorkerProfileSheet> {
           SizedBox(width: 92, child: Text(label, style: AppType.text(13, Palette.mute))),
           Expanded(child: Text(value, style: AppType.text(14, Palette.ink, weight: FontWeight.w600))),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileAction extends StatelessWidget {
+  const _ProfileAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: filled ? Palette.night : Palette.paper,
+            borderRadius: BorderRadius.circular(14),
+            border: filled ? null : Border.all(color: Palette.line),
+          ),
+          child: Icon(icon, size: 20, color: filled ? Colors.white : Palette.ink),
+        ),
       ),
     );
   }

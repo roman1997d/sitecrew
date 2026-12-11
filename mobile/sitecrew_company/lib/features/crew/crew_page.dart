@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/api.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
+import '../inbox/thread_screen.dart';
 import '../sheets.dart';
 
 class CrewPage extends StatefulWidget {
@@ -178,40 +180,35 @@ class _CrewPageState extends State<CrewPage> {
         else
           for (final person in session.found) ...[
             SoftCard(
-              child: Column(
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      AvatarMark(name: person.name, url: person.photo, size: 40),
-                      const SizedBox(width: 10),
-                      Expanded(child: _nameBlock(person)),
-                    ],
+                  AvatarMark(name: person.name, url: person.photo, size: 40),
+                  const SizedBox(width: 10),
+                  Expanded(child: _nameBlock(person)),
+                  const SizedBox(width: 8),
+                  _FindAction(
+                    icon: Icons.person_outline_rounded,
+                    label: 'View profile',
+                    onTap: () => showWorkerProfile(context, person),
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _FindAction(
-                          label: 'View profile',
-                          filled: false,
-                          onTap: () => showWorkerProfile(context, person),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _FindAction(
-                          label: 'Invite',
-                          filled: true,
-                          onTap: () async {
-                            try {
-                              await session.invite(person);
-                            } catch (error) {
-                              if (mounted) session.flash(error.toString());
-                            }
-                          },
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: 6),
+                  _FindAction(
+                    icon: Icons.person_add_alt_rounded,
+                    label: 'Invite',
+                    filled: true,
+                    onTap: () async {
+                      try {
+                        await session.invite(person);
+                      } catch (error) {
+                        if (mounted) session.flash(friendlyError(error));
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _FindAction(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    label: 'Message',
+                    onTap: () => _message(person),
                   ),
                 ],
               ),
@@ -220,6 +217,17 @@ class _CrewPageState extends State<CrewPage> {
           ],
       ],
     );
+  }
+
+  Future<void> _message(Person person) async {
+    final session = SessionScope.of(context);
+    try {
+      final id = await session.startMessage(person);
+      if (!mounted || id == null) return;
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: id)));
+    } catch (error) {
+      if (mounted) session.flash(friendlyError(error));
+    }
   }
 
   Widget _searchField(TextEditingController controller, String hint) {
@@ -265,27 +273,35 @@ class _CrewPageState extends State<CrewPage> {
 }
 
 class _FindAction extends StatelessWidget {
-  const _FindAction({required this.label, required this.filled, required this.onTap});
+  const _FindAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.filled = false,
+  });
 
+  final IconData icon;
   final String label;
-  final bool filled;
   final VoidCallback onTap;
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: filled ? Palette.night : Palette.paper,
-          borderRadius: BorderRadius.circular(12),
-          border: filled ? null : Border.all(color: Palette.line),
-        ),
-        child: Text(
-          label,
-          style: AppType.text(12, filled ? Colors.white : Palette.ink, weight: FontWeight.w600),
+    return Semantics(
+      button: true,
+      label: label,
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: filled ? Palette.night : Palette.paper,
+            borderRadius: BorderRadius.circular(12),
+            border: filled ? null : Border.all(color: Palette.line),
+          ),
+          child: Icon(icon, size: 18, color: filled ? Colors.white : Palette.ink),
         ),
       ),
     );
