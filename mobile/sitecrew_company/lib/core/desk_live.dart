@@ -231,7 +231,7 @@ class LiveDesk {
     var stories = <SiteStory>[];
     try {
       final payload = await api.get('/api/feed', query: {'authorId': company.id});
-      posts = asList(payload['posts']).map(asMap).take(12).toList().asMap().entries.map((entry) {
+      posts = asList(payload['posts']).map(asMap).take(40).toList().asMap().entries.map((entry) {
         final post = entry.value;
         return SitePost(
           id: asString(post['id']),
@@ -241,7 +241,12 @@ class LiveDesk {
           when: timeAgo(post['created_at']),
           likes: asInt(post['like_count']),
           comments: asInt(post['comment_count']),
+          views: asInt(post['view_count'] ?? post['views_total']),
+          saves: asInt(post['save_count'] ?? post['saves_total']),
           tone: entry.key % 3,
+          postType: asString(post['post_type'], fallback: 'work_completed'),
+          projectSize: asString(post['project_size']),
+          tags: asStrings(post['tags']),
           image: firstMedia(post['media_urls']),
         );
       }).toList();

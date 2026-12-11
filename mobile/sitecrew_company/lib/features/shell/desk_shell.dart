@@ -10,6 +10,7 @@ import '../crew/crew_page.dart';
 import '../home/home_page.dart';
 import '../inbox/inbox_page.dart';
 import '../jobs/jobs_page.dart';
+import '../market/market_screen.dart';
 import '../studio/studio_page.dart';
 import '../sheets.dart';
 
@@ -169,6 +170,23 @@ class _Mast extends StatelessWidget {
                       style: AppType.text(13, Colors.white70),
                     ),
                   ],
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: 'Market statistic',
+                child: Pressable(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MarketScreen())),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: Palette.nightSoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(Icons.insights_rounded, color: Colors.white, size: 20),
+                  ),
                 ),
               ),
               Pressable(

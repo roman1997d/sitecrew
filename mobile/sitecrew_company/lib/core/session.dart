@@ -346,6 +346,81 @@ class CompanySession extends ChangeNotifier {
     return id;
   }
 
+  Future<void> publishPost({
+    required String postType,
+    required String title,
+    required String caption,
+    String location = '',
+    String projectSize = '',
+    List<String> tags = const [],
+    List<String> photos = const [],
+  }) async {
+    final current = desk;
+    final company = account;
+    if (current == null || company == null) return;
+
+    if (preview) {
+      desk = current.copyWith(posts: [
+        SitePost(
+          id: 'local-${DateTime.now().millisecondsSinceEpoch}',
+          title: title,
+          caption: caption,
+          place: location.trim().isEmpty ? company.city : location.trim(),
+          when: 'Now',
+          likes: 0,
+          comments: 0,
+          tone: current.posts.length % 3,
+          postType: postType,
+          projectSize: projectSize.trim(),
+          tags: tags,
+        ),
+        ...current.posts,
+      ]);
+      notifyListeners();
+      flash('Portfolio item published.');
+      return;
+    }
+
+    var mediaUrls = const <String>[];
+    if (photos.isNotEmpty) {
+      final uploaded = await api.upload('/api/feed/posts/upload', field: 'media', filePaths: photos);
+      mediaUrls = asStrings(uploaded['mediaUrls']);
+    }
+
+    final data = await api.post('/api/feed/posts', body: {
+      'postType': postType,
+      'title': title,
+      'caption': caption,
+      'tags': tags,
+      'mediaUrls': mediaUrls,
+      if (location.trim().isNotEmpty) 'location': location.trim(),
+      if (projectSize.trim().isNotEmpty) 'projectSize': projectSize.trim(),
+    });
+    final post = asMap(data['post']);
+    final note = asString(asMap(data['moderation'])['message'], fallback: 'Portfolio item published.');
+    desk = current.copyWith(posts: [
+      SitePost(
+        id: asString(post['id'], fallback: 'post-${DateTime.now().millisecondsSinceEpoch}'),
+        title: asString(post['title'], fallback: title),
+        caption: asString(post['caption'], fallback: caption),
+        place: asString(post['location'], fallback: location.trim().isEmpty ? company.city : location.trim()),
+        when: 'Now',
+        likes: asInt(post['like_count']),
+        comments: asInt(post['comment_count']),
+        views: asInt(post['view_count']),
+        saves: asInt(post['save_count']),
+        tone: 0,
+        postType: asString(post['post_type'], fallback: postType),
+        projectSize: asString(post['project_size'], fallback: projectSize.trim()),
+        tags: asStrings(post['tags']).isEmpty ? tags : asStrings(post['tags']),
+        image: firstMedia(post['media_urls']),
+      ),
+      ...current.posts,
+    ]);
+    notifyListeners();
+    flash(note.isEmpty ? 'Portfolio item published.' : note);
+  }
+
   Future<void> openThread(MailThread thread) async {
     final current = desk;
     if (current == null) return;

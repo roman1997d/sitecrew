@@ -53,6 +53,29 @@ class ApiClient {
     return _send(() => _http.patch(_uri(path), headers: _headers(), body: jsonEncode(body ?? const {})));
   }
 
+  Future<Map<String, dynamic>> upload(
+    String path, {
+    required String field,
+    required List<String> filePaths,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri(path));
+    if (token != null && token!.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    for (final filePath in filePaths) {
+      request.files.add(await http.MultipartFile.fromPath(field, filePath));
+    }
+    try {
+      final streamed = await request.send().timeout(const Duration(seconds: 40));
+      final response = await http.Response.fromStream(streamed);
+      return _decode(response);
+    } on TimeoutException {
+      throw ApiException('The upload took too long. Try again.');
+    } on http.ClientException {
+      throw ApiException('Cannot reach SiteCrew. Check your connection.');
+    }
+  }
+
   Future<Map<String, dynamic>> _send(Future<http.Response> Function() call) async {
     try {
       final response = await call().timeout(const Duration(seconds: 25));

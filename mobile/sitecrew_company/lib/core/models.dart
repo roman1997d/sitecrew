@@ -197,6 +197,11 @@ class SitePost {
     required this.likes,
     required this.comments,
     required this.tone,
+    this.views = 0,
+    this.saves = 0,
+    this.postType = 'work_completed',
+    this.projectSize = '',
+    this.tags = const [],
     this.image,
   });
 
@@ -207,8 +212,15 @@ class SitePost {
   final String when;
   final int likes;
   final int comments;
+  final int views;
+  final int saves;
   final int tone;
+  final String postType;
+  final String projectSize;
+  final List<String> tags;
   final String? image;
+
+  int get reactions => likes;
 }
 
 class SiteStory {

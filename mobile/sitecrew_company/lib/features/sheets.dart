@@ -443,9 +443,7 @@ class _WorkerProfileSheet extends StatefulWidget {
 }
 
 class _WorkerProfileSheetState extends State<_WorkerProfileSheet> {
-  Map<String, dynamic>? _profile;
-  String? _rating;
-  String? _company;
+  Map<String, dynamic>? _data;
   String? _error;
   var _loading = false;
   var _started = false;
@@ -467,15 +465,9 @@ class _WorkerProfileSheetState extends State<_WorkerProfileSheet> {
     });
     try {
       final data = await session.api.get('/api/workers/${widget.person.workerId}/profile');
-      final profile = asMap(data['profile']);
-      final rating = asMap(data['rating']);
-      final average = rating['average'];
-      final count = asInt(rating['count']);
       if (!mounted) return;
       setState(() {
-        _profile = profile;
-        _company = asString(asMap(data['currentCompany'])['company_name']);
-        _rating = average == null || count == 0 ? null : '$average · $count reviews';
+        _data = data;
         _loading = false;
       });
     } catch (error) {
@@ -490,119 +482,265 @@ class _WorkerProfileSheetState extends State<_WorkerProfileSheet> {
   @override
   Widget build(BuildContext context) {
     final person = widget.person;
-    final profile = _profile;
-    final name = asString(profile?['full_name'], fallback: person.name);
-    final trades = asStrings(profile?['trades']);
-    final trade = trades.isEmpty ? person.trade : trades.join(', ');
-    final city = asString(profile?['city'], fallback: person.place);
-    final availability = asString(profile?['availability_status'], fallback: person.availability);
-    final years = asInt(profile?['years_experience']);
-    final experience = years > 0
-        ? '$years years'
-        : asString(profile?['experience']);
-    final rate = asString(profile?['expected_rate']);
-    final certificates = asStrings(profile?['certificates']).join(', ');
-    final radius = asString(profile?['working_radius']);
-    final bio = asString(profile?['bio']);
-    final photo = resolveMedia(asString(profile?['profile_photo'])) ?? person.photo;
     final session = SessionScope.of(context);
+    final raw = _data ?? (session.preview ? _sample(person) : null);
+    final profile = asMap(raw?['profile']);
+    final ready = raw != null;
+    final name = asString(profile['full_name'], fallback: person.name);
+    final trades = asStrings(profile['trades']);
+    final trade = trades.isEmpty ? person.trade : trades.join(', ');
+    final city = asString(profile['city'], fallback: person.place);
+    final postcode = asString(profile['postcode']);
+    final place = postcode.isEmpty || postcode == city ? city : '$city · $postcode';
+    final photo = resolveMedia(asString(profile['profile_photo'])) ?? person.photo;
+    final years = asInt(profile['years_experience']);
+    final experience = asString(
+      profile['experience'],
+      fallback: years > 0 ? '$years years' : 'Experience not set',
+    );
+    final certificates = _join(profile['certificates'], 'No certificates added');
+    final qualifications = _join(profile['qualifications'], certificates);
+    final rating = asMap(raw?['rating']);
+    final ratingCount = asInt(rating['count']);
+    final ratingLine = rating['average'] == null || ratingCount == 0
+        ? 'No reviews yet'
+        : '${rating['average']} · $ratingCount reviews';
+    final company = asString(asMap(raw?['currentCompany'])['company_name']);
+    final followers = asList(raw?['followers']);
+    final following = asList(raw?['following']);
+    final posts = asList(raw?['posts']).map(asMap).toList();
+    final reviews = asList(raw?['reviews']).map(asMap).toList();
+    final email = asString(profile['email']);
+    final phone = asString(profile['phone']);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.92,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Handle(),
-          Row(
-            children: [
-              AvatarMark(name: name, url: photo, size: 56),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+              physics: const BouncingScrollPhysics(),
+              children: [
+                const _Handle(),
+                Row(
                   children: [
-                    Text(name, style: AppType.display(26, Palette.ink)),
-                    Text('$trade  ·  $city', style: AppType.text(13, Palette.mute)),
-                    if (_rating != null) Text(_rating!, style: AppType.text(12, Palette.copper, weight: FontWeight.w600)),
+                    AvatarMark(name: name, url: photo, size: 56),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, style: AppType.display(26, Palette.ink)),
+                          Text('$trade  ·  $place', style: AppType.text(13, Palette.mute)),
+                          if (ready) Text(ratingLine, style: AppType.text(12, Palette.copper, weight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                    if (_loading)
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Palette.copper),
+                      ),
                   ],
                 ),
-              ),
-              if (_loading)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Palette.copper),
-                ),
-            ],
+                if (_error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(_error!, style: AppType.text(13, Palette.rose, weight: FontWeight.w600)),
+                ],
+                if (!ready && _loading) ...[
+                  const SizedBox(height: 16),
+                  Text('Loading the full profile.', style: AppType.text(14, Palette.mute)),
+                ] else if (ready) ...[
+                  const SizedBox(height: 16),
+                  _pair('Experience', experience, 'Availability', asString(profile['availability_status'], fallback: person.availability.isEmpty ? 'Availability not set' : person.availability)),
+                  _pair('Rate', asString(profile['expected_rate'], fallback: 'Rate not set'), 'Travel radius', asString(profile['working_radius'], fallback: 'Not set')),
+                  _pair('UK work permit', asBool(profile['has_uk_work_permit']) ? 'Yes' : 'No', 'English level', asString(profile['english_level'], fallback: 'Not set')),
+                  _pair(
+                    'Native language',
+                    asBool(profile['is_english_native']) ? 'English' : asString(profile['native_language'], fallback: 'Not set'),
+                    'Car for work',
+                    _car(profile),
+                  ),
+                  _block('Health issues', asBool(profile['has_health_issues']) ? asString(profile['health_issues_details'], fallback: 'Yes') : 'No'),
+                  _block('Certificates', certificates),
+                  _block('Work locations', _join(profile['work_locations'], 'Work locations not set')),
+                  _block('Last companies', _join(profile['last_companies'], 'No recent companies added')),
+                  _block('Qualifications', qualifications),
+                  _block('Bio', asString(profile['bio'], fallback: 'No bio added yet.')),
+                  if (email.isNotEmpty) _block('Email', email),
+                  if (phone.isNotEmpty) _block('Phone', phone),
+                  if (company.isNotEmpty) _block('Current company', company),
+                  _pair('Followers', '${followers.length}', 'Following', '${following.length}'),
+                  if (_names(followers).isNotEmpty) _block('Followed by', _names(followers)),
+                  if (person.score > 0) _block('Match', '${person.score}'),
+                  const SizedBox(height: 4),
+                  Text('Reviews', style: AppType.text(12, Palette.mute, weight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  if (reviews.isEmpty)
+                    Text('No written reviews yet.', style: AppType.text(14, Palette.ink))
+                  else
+                    for (final review in reviews.take(6)) ...[
+                      Text(
+                        '${asString(review['company_name'], fallback: 'Company')}  ·  ${asInt(review['rating'])}/5',
+                        style: AppType.text(13, Palette.ink, weight: FontWeight.w600),
+                      ),
+                      if (asString(review['feedback']).isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, bottom: 8),
+                          child: Text(asString(review['feedback']), style: AppType.text(13, Palette.mute)),
+                        )
+                      else
+                        const SizedBox(height: 8),
+                    ],
+                  const SizedBox(height: 6),
+                  Text('Recent posts', style: AppType.text(12, Palette.mute, weight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  if (posts.isEmpty)
+                    Text('No portfolio posts yet.', style: AppType.text(14, Palette.ink))
+                  else
+                    for (final post in posts.take(3))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          asString(post['title']).isEmpty
+                              ? asString(post['caption'], fallback: 'Post')
+                              : '${asString(post['title'])} — ${asString(post['caption'])}',
+                          style: AppType.text(14, Palette.ink),
+                        ),
+                      ),
+                ],
+              ],
+            ),
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(_error!, style: AppType.text(13, Palette.rose, weight: FontWeight.w600)),
-          ],
-          const SizedBox(height: 14),
-          _fact('Available', availability),
-          _fact('Experience', experience),
-          _fact('Rate', rate),
-          _fact('Tickets', certificates),
-          _fact('Radius', radius),
-          _fact('With', _company ?? ''),
-          if (bio.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(bio, style: AppType.text(14, Palette.ink)),
-          ],
-          if (person.score > 0) ...[
-            const SizedBox(height: 8),
-            Text('${person.score} match', style: AppType.text(13, Palette.copper, weight: FontWeight.w600)),
-          ],
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _ProfileAction(
-                icon: Icons.person_add_alt_rounded,
-                label: 'Invite',
-                filled: true,
-                onTap: () async {
-                  try {
-                    await session.invite(person);
-                    if (context.mounted) Navigator.of(context).pop();
-                  } catch (error) {
-                    session.flash(friendlyError(error));
-                  }
-                },
-              ),
-              const SizedBox(width: 8),
-              _ProfileAction(
-                icon: Icons.chat_bubble_outline_rounded,
-                label: 'Message',
-                onTap: () async {
-                  try {
-                    final id = await session.startMessage(person);
-                    if (!context.mounted || id == null) return;
-                    Navigator.of(context).pop();
-                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: id)));
-                  } catch (error) {
-                    session.flash(friendlyError(error));
-                  }
-                },
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+            child: Row(
+              children: [
+                _ProfileAction(
+                  icon: Icons.person_add_alt_rounded,
+                  label: 'Invite',
+                  filled: true,
+                  onTap: () async {
+                    try {
+                      await session.invite(person);
+                      if (context.mounted) Navigator.of(context).pop();
+                    } catch (error) {
+                      session.flash(friendlyError(error));
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                _ProfileAction(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Message',
+                  onTap: () async {
+                    try {
+                      final id = await session.startMessage(person);
+                      if (!context.mounted || id == null) return;
+                      Navigator.of(context).pop();
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: id)));
+                    } catch (error) {
+                      session.flash(friendlyError(error));
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _fact(String label, String value) {
-    if (value.trim().isEmpty) return const SizedBox.shrink();
+  Map<String, dynamic> _sample(Person person) {
+    return {
+      'profile': {
+        'full_name': person.name,
+        'trades': [person.trade],
+        'city': person.place,
+        'postcode': 'SW3',
+        'experience': '8 years on fit-out',
+        'availability_status': person.availability,
+        'expected_rate': '£220 / day',
+        'certificates': ['CSCS', 'ECS'],
+        'work_locations': [person.place, 'Central London'],
+        'working_radius': '25 miles',
+        'last_companies': ['Northline Fit-Out', 'Kite & Co'],
+        'qualifications': ['NVQ Level 2'],
+        'has_uk_work_permit': true,
+        'is_english_native': false,
+        'native_language': 'Romanian',
+        'english_level': 'Fluent',
+        'has_car': true,
+        'can_use_car_for_work': true,
+        'has_health_issues': false,
+        'bio': 'Site worker ready for London fit-out. Turns up with tickets and tools.',
+      },
+      'posts': [
+        {'title': 'Boarding complete', 'caption': 'Level taped and ready for first fix.'},
+      ],
+      'rating': {'average': 4.8, 'count': 6},
+      'reviews': [
+        {'company_name': 'Northline Fit-Out', 'rating': 5, 'feedback': 'Reliable, clean work, easy on the radio.'},
+      ],
+      'followers': [
+        {'company_name': 'Harrow & Lime'},
+      ],
+      'following': const [],
+      'currentCompany': person.status == 'accepted' ? {'company_name': 'Harrow & Lime'} : null,
+    };
+  }
+
+  String _join(dynamic value, String empty) {
+    final items = asStrings(value);
+    return items.isEmpty ? empty : items.join(', ');
+  }
+
+  String _names(List<dynamic> rows) {
+    return rows
+        .map(asMap)
+        .map((row) => asString(row['full_name'], fallback: asString(row['company_name'])))
+        .where((name) => name.isNotEmpty)
+        .take(8)
+        .join(', ');
+  }
+
+  String _car(Map<String, dynamic> profile) {
+    if (!asBool(profile['has_car'])) return 'No';
+    return asBool(profile['can_use_car_for_work']) ? 'Yes, can use for work' : 'Has car, not for work';
+  }
+
+  Widget _pair(String left, String leftValue, String right, String rightValue) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 92, child: Text(label, style: AppType.text(13, Palette.mute))),
-          Expanded(child: Text(value, style: AppType.text(14, Palette.ink, weight: FontWeight.w600))),
+          Expanded(child: _cell(left, leftValue)),
+          const SizedBox(width: 12),
+          Expanded(child: _cell(right, rightValue)),
         ],
       ),
+    );
+  }
+
+  Widget _block(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _cell(label, value),
+    );
+  }
+
+  Widget _cell(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppType.text(11, Palette.mute, weight: FontWeight.w600)),
+        const SizedBox(height: 2),
+        Text(value, style: AppType.text(14, Palette.ink, weight: FontWeight.w600)),
+      ],
     );
   }
 }
