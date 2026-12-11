@@ -178,24 +178,40 @@ class _CrewPageState extends State<CrewPage> {
         else
           for (final person in session.found) ...[
             SoftCard(
-              child: Row(
+              child: Column(
                 children: [
-                  AvatarMark(name: person.name, url: person.photo, size: 40),
-                  const SizedBox(width: 10),
-                  Expanded(child: _nameBlock(person)),
-                  Pressable(
-                    onTap: () async {
-                      try {
-                        await session.invite(person);
-                      } catch (error) {
-                        if (mounted) session.flash(error.toString());
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(color: Palette.night, borderRadius: BorderRadius.circular(12)),
-                      child: Text('Invite', style: AppType.text(12, Colors.white, weight: FontWeight.w600)),
-                    ),
+                  Row(
+                    children: [
+                      AvatarMark(name: person.name, url: person.photo, size: 40),
+                      const SizedBox(width: 10),
+                      Expanded(child: _nameBlock(person)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _FindAction(
+                          label: 'View profile',
+                          filled: false,
+                          onTap: () => showWorkerProfile(context, person),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _FindAction(
+                          label: 'Invite',
+                          filled: true,
+                          onTap: () async {
+                            try {
+                              await session.invite(person);
+                            } catch (error) {
+                              if (mounted) session.flash(error.toString());
+                            }
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -244,6 +260,34 @@ class _CrewPageState extends State<CrewPage> {
         ),
         Text(person.jobTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.text(12, Palette.faint)),
       ],
+    );
+  }
+}
+
+class _FindAction extends StatelessWidget {
+  const _FindAction({required this.label, required this.filled, required this.onTap});
+
+  final String label;
+  final bool filled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: filled ? Palette.night : Palette.paper,
+          borderRadius: BorderRadius.circular(12),
+          border: filled ? null : Border.all(color: Palette.line),
+        ),
+        child: Text(
+          label,
+          style: AppType.text(12, filled ? Colors.white : Palette.ink, weight: FontWeight.w600),
+        ),
+      ),
     );
   }
 }

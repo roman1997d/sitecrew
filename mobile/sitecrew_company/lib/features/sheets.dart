@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/models.dart';
+import '../core/parse.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
@@ -24,6 +25,10 @@ Future<void> showPostJobSheet(BuildContext context) {
 
 Future<void> showPersonSheet(BuildContext context, Person person) {
   return _sheet(context, _PersonSheet(person: person));
+}
+
+Future<void> showWorkerProfile(BuildContext context, Person person) {
+  return _sheet(context, _WorkerProfileSheet(person: person));
 }
 
 Future<void> _sheet(BuildContext context, Widget child) {
@@ -421,6 +426,159 @@ class _PostJobSheetState extends State<_PostJobSheet> {
           ],
           const SizedBox(height: 14),
           DeskButton(label: _busy ? 'Posting' : 'Put it on the board', busy: _busy, onTap: _post),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkerProfileSheet extends StatefulWidget {
+  const _WorkerProfileSheet({required this.person});
+
+  final Person person;
+
+  @override
+  State<_WorkerProfileSheet> createState() => _WorkerProfileSheetState();
+}
+
+class _WorkerProfileSheetState extends State<_WorkerProfileSheet> {
+  Map<String, dynamic>? _profile;
+  String? _rating;
+  String? _company;
+  String? _error;
+  var _loading = false;
+  var _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _load();
+  }
+
+  Future<void> _load() async {
+    final session = SessionScope.of(context);
+    if (session.preview) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await session.api.get('/api/workers/${widget.person.workerId}/profile');
+      final profile = asMap(data['profile']);
+      final rating = asMap(data['rating']);
+      final average = rating['average'];
+      final count = asInt(rating['count']);
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _company = asString(asMap(data['currentCompany'])['company_name']);
+        _rating = average == null || count == 0 ? null : '$average · $count reviews';
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = friendlyError(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final person = widget.person;
+    final profile = _profile;
+    final name = asString(profile?['full_name'], fallback: person.name);
+    final trades = asStrings(profile?['trades']);
+    final trade = trades.isEmpty ? person.trade : trades.join(', ');
+    final city = asString(profile?['city'], fallback: person.place);
+    final availability = asString(profile?['availability_status'], fallback: person.availability);
+    final years = asInt(profile?['years_experience']);
+    final experience = years > 0
+        ? '$years years'
+        : asString(profile?['experience']);
+    final rate = asString(profile?['expected_rate']);
+    final certificates = asStrings(profile?['certificates']).join(', ');
+    final radius = asString(profile?['working_radius']);
+    final bio = asString(profile?['bio']);
+    final photo = resolveMedia(asString(profile?['profile_photo'])) ?? person.photo;
+    final session = SessionScope.of(context);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Handle(),
+          Row(
+            children: [
+              AvatarMark(name: name, url: photo, size: 56),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: AppType.display(26, Palette.ink)),
+                    Text('$trade  ·  $city', style: AppType.text(13, Palette.mute)),
+                    if (_rating != null) Text(_rating!, style: AppType.text(12, Palette.copper, weight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              if (_loading)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Palette.copper),
+                ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: AppType.text(13, Palette.rose, weight: FontWeight.w600)),
+          ],
+          const SizedBox(height: 14),
+          _fact('Available', availability),
+          _fact('Experience', experience),
+          _fact('Rate', rate),
+          _fact('Tickets', certificates),
+          _fact('Radius', radius),
+          _fact('With', _company ?? ''),
+          if (bio.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(bio, style: AppType.text(14, Palette.ink)),
+          ],
+          if (person.score > 0) ...[
+            const SizedBox(height: 8),
+            Text('${person.score} match', style: AppType.text(13, Palette.copper, weight: FontWeight.w600)),
+          ],
+          const SizedBox(height: 16),
+          DeskButton(
+            label: 'Invite',
+            onTap: () async {
+              try {
+                await session.invite(person);
+                if (context.mounted) Navigator.of(context).pop();
+              } catch (error) {
+                session.flash(friendlyError(error));
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fact(String label, String value) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 92, child: Text(label, style: AppType.text(13, Palette.mute))),
+          Expanded(child: Text(value, style: AppType.text(14, Palette.ink, weight: FontWeight.w600))),
         ],
       ),
     );
