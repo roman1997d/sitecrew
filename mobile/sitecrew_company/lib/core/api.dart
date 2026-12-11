@@ -53,6 +53,10 @@ class ApiClient {
     return _send(() => _http.patch(_uri(path), headers: _headers(), body: jsonEncode(body ?? const {})));
   }
 
+  Future<Map<String, dynamic>> delete(String path) {
+    return _send(() => _http.delete(_uri(path), headers: _headers()));
+  }
+
   Future<Map<String, dynamic>> upload(
     String path, {
     required String field,

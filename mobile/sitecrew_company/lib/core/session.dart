@@ -421,6 +421,87 @@ class CompanySession extends ChangeNotifier {
     flash(note.isEmpty ? 'Portfolio item published.' : note);
   }
 
+  Future<void> updatePost({
+    required SitePost existing,
+    required String postType,
+    required String title,
+    required String caption,
+    String location = '',
+    String projectSize = '',
+    List<String> tags = const [],
+    List<String> photos = const [],
+  }) async {
+    final current = desk;
+    final company = account;
+    if (current == null || company == null) return;
+    final place = location.trim().isEmpty ? existing.place : location.trim();
+
+    if (preview) {
+      desk = current.copyWith(
+        posts: current.posts.map((item) {
+          if (item.id != existing.id) return item;
+          return item.copyWith(
+            title: title,
+            caption: caption,
+            place: place,
+            postType: postType,
+            projectSize: projectSize.trim(),
+            tags: tags,
+          );
+        }).toList(),
+      );
+      notifyListeners();
+      flash('Portfolio item updated.');
+      return;
+    }
+
+    var mediaUrls = const <String>[];
+    if (photos.isNotEmpty) {
+      final uploaded = await api.upload('/api/feed/posts/upload', field: 'media', filePaths: photos);
+      mediaUrls = asStrings(uploaded['mediaUrls']);
+    }
+
+    final data = await api.patch('/api/feed/posts/${existing.id}', body: {
+      'postType': postType,
+      'title': title,
+      'caption': caption,
+      'tags': tags,
+      if (mediaUrls.isNotEmpty) 'mediaUrls': mediaUrls,
+      if (location.trim().isNotEmpty) 'location': location.trim(),
+      if (projectSize.trim().isNotEmpty) 'projectSize': projectSize.trim(),
+    });
+    final post = asMap(data['post']);
+    final note = asString(asMap(data['moderation'])['message'], fallback: 'Portfolio item updated.');
+    final image = mediaUrls.isEmpty ? existing.image : firstMedia(post['media_urls']);
+    desk = current.copyWith(
+      posts: current.posts.map((item) {
+        if (item.id != existing.id) return item;
+        return item.copyWith(
+          title: asString(post['title'], fallback: title),
+          caption: asString(post['caption'], fallback: caption),
+          place: asString(post['location'], fallback: place.isEmpty ? company.city : place),
+          postType: asString(post['post_type'], fallback: postType),
+          projectSize: asString(post['project_size'], fallback: projectSize.trim()),
+          tags: asStrings(post['tags']).isEmpty ? tags : asStrings(post['tags']),
+          image: image,
+        );
+      }).toList(),
+    );
+    notifyListeners();
+    flash(note.isEmpty ? 'Portfolio item updated.' : note);
+  }
+
+  Future<void> deletePost(SitePost post) async {
+    final current = desk;
+    if (current == null) return;
+    if (!preview) {
+      await api.delete('/api/feed/posts/${post.id}');
+    }
+    desk = current.copyWith(posts: current.posts.where((item) => item.id != post.id).toList());
+    notifyListeners();
+    flash('Portfolio item deleted.');
+  }
+
   Future<void> openThread(MailThread thread) async {
     final current = desk;
     if (current == null) return;

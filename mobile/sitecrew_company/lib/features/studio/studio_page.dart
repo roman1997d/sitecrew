@@ -121,6 +121,27 @@ class StudioPage extends StatelessWidget {
                         Text('${post.place}  ·  ${post.when}', style: AppType.text(12, Palette.faint)),
                         const SizedBox(height: 10),
                         _Stats(post: post),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _PostAction(
+                                icon: Icons.edit_outlined,
+                                label: 'Edit',
+                                onTap: () => showComposePost(context, post),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _PostAction(
+                                icon: Icons.delete_outline_rounded,
+                                label: 'Delete',
+                                danger: true,
+                                onTap: () => _deletePost(context, post),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -197,7 +218,80 @@ class _Stats extends StatelessWidget {
   }
 }
 
-Future<void> showComposePost(BuildContext context) {
+class _PostAction extends StatelessWidget {
+  const _PostAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = danger ? Palette.rose : Palette.ink;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: danger ? const Color(0xFFF8E8E6) : Palette.paper,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: danger ? const Color(0xFFE7C8C4) : Palette.line),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: ink),
+              const SizedBox(width: 6),
+              Text(label, style: AppType.text(13, ink, weight: FontWeight.w600)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _deletePost(BuildContext context, SitePost post) async {
+  final remove = await showDialog<bool>(
+    context: context,
+    builder: (context) {
+      return AlertDialog(
+        backgroundColor: Palette.card,
+        title: Text('Delete this post?', style: AppType.display(22, Palette.ink)),
+        content: Text('"${post.title}" will be removed from the portfolio.', style: AppType.text(14, Palette.mute)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Keep', style: AppType.text(15, Palette.ink, weight: FontWeight.w600)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('Delete', style: AppType.text(15, Palette.rose, weight: FontWeight.w600)),
+          ),
+        ],
+      );
+    },
+  );
+  if (remove != true || !context.mounted) return;
+  final session = SessionScope.of(context);
+  try {
+    await session.deletePost(post);
+  } catch (error) {
+    session.flash(friendlyError(error));
+  }
+}
+
+Future<void> showComposePost(BuildContext context, [SitePost? post]) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -206,14 +300,16 @@ Future<void> showComposePost(BuildContext context) {
     builder: (context) {
       return Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: const _ComposePostSheet(),
+        child: _ComposePostSheet(post: post),
       );
     },
   );
 }
 
 class _ComposePostSheet extends StatefulWidget {
-  const _ComposePostSheet();
+  const _ComposePostSheet({this.post});
+
+  final SitePost? post;
 
   @override
   State<_ComposePostSheet> createState() => _ComposePostSheetState();
@@ -229,6 +325,21 @@ class _ComposePostSheetState extends State<_ComposePostSheet> {
   List<XFile> _photos = const [];
   String? _error;
   var _busy = false;
+
+  bool get _editing => widget.post != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final post = widget.post;
+    if (post == null) return;
+    _title.text = post.title;
+    _caption.text = post.caption;
+    _location.text = post.place;
+    _size.text = post.projectSize;
+    _tags.text = post.tags.join(', ');
+    _type = _postTypes.containsKey(post.postType) ? post.postType : 'work_completed';
+  }
 
   @override
   void dispose() {
@@ -261,16 +372,33 @@ class _ComposePostSheetState extends State<_ComposePostSheet> {
       _busy = true;
       _error = null;
     });
+    final tags = _tags.text.split(',').map((tag) => tag.trim()).where((tag) => tag.isNotEmpty).toList();
+    final photos = _photos.map((file) => file.path).toList();
     try {
-      await SessionScope.of(context).publishPost(
-        postType: _type,
-        title: title,
-        caption: caption,
-        location: _location.text,
-        projectSize: _size.text,
-        tags: _tags.text.split(',').map((tag) => tag.trim()).where((tag) => tag.isNotEmpty).toList(),
-        photos: _photos.map((file) => file.path).toList(),
-      );
+      final session = SessionScope.of(context);
+      final existing = widget.post;
+      if (existing == null) {
+        await session.publishPost(
+          postType: _type,
+          title: title,
+          caption: caption,
+          location: _location.text,
+          projectSize: _size.text,
+          tags: tags,
+          photos: photos,
+        );
+      } else {
+        await session.updatePost(
+          existing: existing,
+          postType: _type,
+          title: title,
+          caption: caption,
+          location: _location.text,
+          projectSize: _size.text,
+          tags: tags,
+          photos: photos,
+        );
+      }
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
@@ -298,7 +426,7 @@ class _ComposePostSheetState extends State<_ComposePostSheet> {
             ),
           ),
           Text('Portfolio', style: AppType.text(12, Palette.mute, weight: FontWeight.w600)),
-          Text('Add a post', style: AppType.display(28, Palette.ink)),
+          Text(_editing ? 'Edit portfolio item' : 'Add a post', style: AppType.display(28, Palette.ink)),
           const SizedBox(height: 4),
           Text('Same fields as the website: type, title, description, place, size, tags, photos.', style: AppType.text(13, Palette.mute)),
           const SizedBox(height: 14),
@@ -358,7 +486,9 @@ class _ComposePostSheetState extends State<_ComposePostSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _photos.isEmpty ? 'Add up to 3 photos' : '${_photos.length} photo${_photos.length == 1 ? '' : 's'} selected',
+                      _photos.isEmpty
+                          ? (_editing ? 'Replace with up to 3 photos' : 'Add up to 3 photos')
+                          : '${_photos.length} photo${_photos.length == 1 ? '' : 's'} selected',
                       style: AppType.text(14, Palette.ink, weight: FontWeight.w600),
                     ),
                   ),
@@ -371,7 +501,11 @@ class _ComposePostSheetState extends State<_ComposePostSheet> {
             Text(_error!, style: AppType.text(13, Palette.rose, weight: FontWeight.w600)),
           ],
           const SizedBox(height: 14),
-          DeskButton(label: _busy ? 'Publishing' : 'Publish to portfolio', busy: _busy, onTap: _publish),
+          DeskButton(
+            label: _busy ? (_editing ? 'Saving' : 'Publishing') : (_editing ? 'Save changes' : 'Publish to portfolio'),
+            busy: _busy,
+            onTap: _publish,
+          ),
         ],
       ),
     );

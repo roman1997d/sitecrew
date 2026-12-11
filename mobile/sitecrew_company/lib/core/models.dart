@@ -221,6 +221,33 @@ class SitePost {
   final String? image;
 
   int get reactions => likes;
+
+  SitePost copyWith({
+    String? title,
+    String? caption,
+    String? place,
+    String? postType,
+    String? projectSize,
+    List<String>? tags,
+    String? image,
+  }) {
+    return SitePost(
+      id: id,
+      title: title ?? this.title,
+      caption: caption ?? this.caption,
+      place: place ?? this.place,
+      when: when,
+      likes: likes,
+      comments: comments,
+      views: views,
+      saves: saves,
+      tone: tone,
+      postType: postType ?? this.postType,
+      projectSize: projectSize ?? this.projectSize,
+      tags: tags ?? this.tags,
+      image: image ?? this.image,
+    );
+  }
 }
 
 class SiteStory {
