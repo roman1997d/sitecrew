@@ -897,17 +897,49 @@ function mapCompanyFeedPost(post, index = 0) {
   };
 }
 
+function formatStoryExpiryLabel(expiresAt) {
+  if (!expiresAt) return 'Expires in 24h';
+  const expires = new Date(expiresAt);
+  if (Number.isNaN(expires.getTime())) return 'Expires in 24h';
+
+  const remainingMs = expires.getTime() - Date.now();
+  if (remainingMs <= 0) return 'Expired';
+
+  const remainingHours = Math.max(1, Math.ceil(remainingMs / (60 * 60 * 1000)));
+  if (remainingHours >= 24) {
+    return `Expires in ${Math.ceil(remainingHours / 24)}d`;
+  }
+  return `Expires in ${remainingHours}h`;
+}
+
+function mapCompanyDashboardStory(story) {
+  const mediaUrl = getPublicAssetUrl(story.media_url);
+  const mediaType = mediaUrl && /\.(mp4|webm|mov|m4v)$/i.test(mediaUrl) ? 'video' : 'image';
+  return {
+    id: story.id,
+    caption: story.caption || 'Company story',
+    time: timeAgo(story.created_at),
+    expiresAt: story.expires_at,
+    expiresLabel: formatStoryExpiryLabel(story.expires_at),
+    mediaUrl,
+    mediaSrc: mediaUrl,
+    mediaType,
+    views: Number(story.views_total || 0),
+  };
+}
+
 function getUnreadMessageCount(conversations = []) {
   return conversations.reduce((total, conversation) => total + Number(conversation.unread_count || 0), 0);
 }
 
 async function buildCompanyDashboard(token, companyId, profile) {
-  const [jobs, feed, notifications, conversations, companyPublicData] = await Promise.all([
+  const [jobs, feed, notifications, conversations, companyPublicData, ownStories] = await Promise.all([
     apiGet('/api/jobs?status=', token),
     apiGet(`/api/feed?authorId=${companyId}`, token),
     apiGet('/api/notifications', token),
     apiGet('/api/conversations', token),
     apiGet(`/api/companies/${companyId}`, token),
+    apiGet('/api/stories/mine', token).catch(() => ({ stories: [] })),
   ]);
 
   const ownJobsRaw = (jobs.jobs || []).filter((job) => Number(job.company_id) === Number(companyId));
@@ -986,6 +1018,12 @@ async function buildCompanyDashboard(token, companyId, profile) {
     .filter((post) => Number(post.author_id) === Number(companyId))
     .slice(0, 24)
     .map(mapCompanyFeedPost);
+  const companyStories = (ownStories.stories || [])
+    .filter((story) => (
+      Number(story.company_id) === Number(companyId)
+      || (!story.company_id && Number(story.author_id) === Number(companyId))
+    ))
+    .map(mapCompanyDashboardStory);
   const companyRatingCount = Number(companyPublicData.rating?.count || 0);
   const companyRatingAverage = companyPublicData.rating?.average || null;
   const notificationItems = notifications.notifications || [];
@@ -1001,6 +1039,7 @@ async function buildCompanyDashboard(token, companyId, profile) {
     teamMembers,
     recommendedWorkers,
     companyPosts,
+    companyStories,
     companyReviews: (companyPublicData.reviews || []).slice(0, 4).map(mapCompanyReview),
     conversations: (conversations.conversations || []).slice(0, 3),
     notifications: unreadNotifications.slice(0, 6),

@@ -358,6 +358,16 @@ ALTER TABLE stories ALTER COLUMN company_id DROP NOT NULL;
 ALTER TABLE stories ADD COLUMN IF NOT EXISTS author_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
 UPDATE stories SET author_id = company_id WHERE author_id IS NULL;
 
+CREATE TABLE IF NOT EXISTS story_views (
+  story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  viewer_key VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (story_id, viewer_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_story_views_story ON story_views(story_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS follows (
   id SERIAL PRIMARY KEY,
   follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

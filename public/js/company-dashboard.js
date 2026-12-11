@@ -521,6 +521,20 @@
     return data;
   }
 
+  async function deleteCompanyStory(storyId) {
+    const response = await fetch(`${API_BASE_URL}/api/stories/${storyId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Could not delete story.');
+    }
+
+    return data;
+  }
+
   function setCompanyPostType(postType) {
     if (!companyPostForm) return;
     const value = postType || 'work_completed';
@@ -2287,6 +2301,32 @@
       try {
         await deleteCompanyPost(postId);
         card.remove();
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = originalText;
+        alert(error.message);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-delete-company-story]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const card = button.closest('[data-company-story-id]');
+      const storyId = card?.dataset.companyStoryId;
+      if (!storyId) return;
+      if (!window.confirm('Delete this story?')) return;
+
+      button.disabled = true;
+      const originalText = button.textContent;
+      button.textContent = 'Deleting...';
+
+      try {
+        await deleteCompanyStory(storyId);
+        const list = card.parentElement;
+        card.remove();
+        if (list && !list.querySelector('[data-company-story-id]')) {
+          list.closest('.company-story-section')?.remove();
+        }
       } catch (error) {
         button.disabled = false;
         button.textContent = originalText;

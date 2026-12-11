@@ -92,7 +92,10 @@
 
         <section class="company-spa-view" data-company-view="social-posts" id="companyViewSocialPosts" hidden>
           <div class="company-workspace company-workspace-page">
-            <%- include('../components/company/company-feed', { posts: dashboard.companyPosts }) %>
+            <%- include('../components/company/company-feed', {
+              posts: dashboard.companyPosts,
+              stories: dashboard.companyStories || []
+            }) %>
           </div>
         </section>
 

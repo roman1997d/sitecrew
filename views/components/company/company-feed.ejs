@@ -6,6 +6,8 @@
     progress: 'Current project',
     company_update: 'Company update',
   };
+  const companyStories = Array.isArray(stories) ? stories : [];
+  const hasPortfolioContent = Boolean(posts.length || companyStories.length);
 %>
 <section class="company-section" id="social-posts">
   <div class="company-section-header">
@@ -23,8 +25,54 @@
     Post completed projects, courses you offer, and new qualifications. This builds trust with workers and shows clients what your company can deliver.
   </p>
 
+  <% if (companyStories.length) { %>
+    <div class="company-story-section">
+      <div class="company-story-section-header">
+        <h3>Active stories</h3>
+        <span>Visible for 24 hours in the worker feed</span>
+      </div>
+      <div class="company-story-list">
+        <% companyStories.forEach(function(story) { %>
+          <article class="company-story-card" data-company-story-id="<%= story.id %>">
+            <div class="company-story-media <%= story.mediaUrl ? 'has-real-media' : '' %>">
+              <% if (story.mediaUrl) { %>
+                <% if (story.mediaType === 'video') { %>
+                  <video src="<%= assetPath(story.mediaUrl) %>" controls playsinline></video>
+                <% } else { %>
+                  <img src="<%= assetPath(story.mediaUrl) %>" alt="<%= story.caption %>">
+                <% } %>
+              <% } %>
+            </div>
+            <div class="company-story-copy">
+              <div class="company-feed-meta-row">
+                <span class="company-portfolio-type-badge type-story">24h Story</span>
+                <span><%= story.time %> · <%= story.expiresLabel %></span>
+              </div>
+              <h3><%= story.caption %></h3>
+              <div class="company-post-stats company-story-stats" aria-label="Story engagement">
+                <div class="company-post-stat">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                  <strong><%= story.views || 0 %></strong>
+                  <span>Views</span>
+                </div>
+                <div class="company-post-stat">
+                  <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                  <strong><%= story.expiresLabel.replace('Expires in ', '') %></strong>
+                  <span>Left</span>
+                </div>
+              </div>
+              <div class="company-feed-post-actions">
+                <button type="button" class="danger" data-delete-company-story>Delete</button>
+              </div>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    </div>
+  <% } %>
+
   <div class="company-feed-list">
-    <% if (!posts.length) { %>
+    <% if (!hasPortfolioContent) { %>
       <article class="company-empty-card company-empty-card-cta">
         <div class="company-empty-icon" aria-hidden="true"><i class="bi bi-images"></i></div>
         <strong>No portfolio items yet</strong>

@@ -766,6 +766,13 @@
     viewedStories.add(String(storyId));
     localStorage.setItem(VIEWED_STORIES_KEY, JSON.stringify(Array.from(viewedStories)));
     refreshStoryGroupViewedStates();
+
+    const token = getToken();
+    if (!token) return;
+    fetch(`${API_BASE_URL}/api/stories/${storyId}/view`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => {});
   }
 
   function refreshStoryGroupViewedStates() {
