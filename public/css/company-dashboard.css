@@ -2270,6 +2270,89 @@
     border-radius: 16px;
   }
 
+  /* Messenger: list ↔ thread (full-screen) */
+  .company-modal-overlay#companyMessagesModal {
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  .company-messages-modal {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .company-messages-modal .company-modal-header {
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+
+  .company-messages-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+
+  .company-conversation-list {
+    height: auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .company-thread-panel {
+    display: none;
+    height: auto;
+    min-height: 0;
+    border-radius: 14px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .company-messages-layout.is-thread-open .company-conversation-list {
+    display: none;
+  }
+
+  .company-messages-layout.is-thread-open .company-thread-panel {
+    display: grid;
+  }
+
+  .company-thread-back {
+    display: inline-flex;
+  }
+
+  .company-thread-back[hidden] {
+    display: none !important;
+  }
+
+  .company-thread-messages {
+    min-height: 0;
+  }
+
+  .company-thread-message {
+    max-width: 92%;
+  }
+
+  .company-thread-form {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .company-thread-form input {
+    font-size: 16px; /* avoid iOS zoom */
+  }
+
   .company-form-grid,
   .company-section-header,
   .company-team-grid,

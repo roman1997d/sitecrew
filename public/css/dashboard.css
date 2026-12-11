@@ -6582,10 +6582,42 @@ body.marketplace-ad-preview-open {
 }
 
 .company-thread-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 13px 14px;
   border-bottom: 1px solid var(--company-border);
   color: var(--company-text);
   font-weight: 900;
+  min-width: 0;
+}
+
+.company-thread-header > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.company-thread-back {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 6px 10px 6px 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.company-thread-back i {
+  font-size: 16px;
+  line-height: 1;
 }
 
 .company-thread-messages {

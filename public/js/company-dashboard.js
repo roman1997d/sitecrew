@@ -57,8 +57,10 @@
   const companyMessagesModal = document.getElementById('companyMessagesModal');
   const openCompanyMessagesBtn = document.getElementById('openCompanyMessages');
   const closeCompanyMessagesBtn = document.getElementById('closeCompanyMessages');
+  const companyMessagesLayout = document.getElementById('companyMessagesLayout');
   const companyConversationList = document.getElementById('companyConversationList');
   const companyThreadHeader = document.getElementById('companyThreadHeader');
+  const companyThreadBackBtn = document.getElementById('companyThreadBackBtn');
   const companyThreadMessages = document.getElementById('companyThreadMessages');
   const companyThreadForm = document.getElementById('companyThreadForm');
   const contactsJournalModal = document.getElementById('contactsJournalModal');
@@ -1308,6 +1310,22 @@
     companyThreadMessages.scrollTop = companyThreadMessages.scrollHeight;
   }
 
+  function isCompanyMessengerMobile() {
+    return window.matchMedia('(max-width: 900px)').matches;
+  }
+
+  function setCompanyMessengerThreadOpen(open) {
+    const shouldOpen = Boolean(open);
+    companyMessagesLayout?.classList.toggle('is-thread-open', shouldOpen);
+    if (companyThreadBackBtn) {
+      companyThreadBackBtn.hidden = !shouldOpen || !isCompanyMessengerMobile();
+    }
+  }
+
+  function showCompanyMessengerList() {
+    setCompanyMessengerThreadOpen(false);
+  }
+
   async function selectCompanyConversation(conversationId) {
     activeCompanyConversationId = conversationId;
     const conversation = companyConversationsCache.find((item) => Number(item.id) === Number(conversationId));
@@ -1315,6 +1333,7 @@
       companyThreadHeader.textContent = conversation ? getCompanyConversationName(conversation) : 'Conversation';
     }
     renderCompanyConversations(companyConversationsCache);
+    setCompanyMessengerThreadOpen(true);
 
     const input = companyThreadForm?.elements.message;
     const submitBtn = companyThreadForm?.querySelector('button[type="submit"]');
@@ -1351,8 +1370,10 @@
           syncCompanyNotifications(await fetchCompanyNotifications());
         } else {
           activeCompanyConversationId = null;
+          showCompanyMessengerList();
+          if (companyThreadHeader) companyThreadHeader.textContent = 'Select a conversation';
         }
-      } else if (companyConversationsCache.length && !silent) {
+      } else if (companyConversationsCache.length && !silent && !isCompanyMessengerMobile()) {
         await selectCompanyConversation(companyConversationsCache[0].id);
       }
     } catch (error) {
@@ -1366,14 +1387,28 @@
     if (!companyMessagesModal) return;
 
     openModal(companyMessagesModal, null, null);
+    showCompanyMessengerList();
     if (companyConversationList) {
       companyConversationList.innerHTML = '<p class="company-side-empty">Loading conversations...</p>';
     }
+    if (companyThreadHeader) companyThreadHeader.textContent = 'Select a conversation';
+    if (companyThreadMessages) {
+      companyThreadMessages.innerHTML = '<p class="company-side-empty">Choose a worker chat to view messages.</p>';
+    }
+    const input = companyThreadForm?.elements.message;
+    const submitBtn = companyThreadForm?.querySelector('button[type="submit"]');
+    if (input) {
+      input.value = '';
+      input.disabled = true;
+    }
+    if (submitBtn) submitBtn.disabled = true;
+    activeCompanyConversationId = null;
 
     try {
       companyConversationsCache = await fetchCompanyConversations();
       renderCompanyConversations(companyConversationsCache);
-      if (companyConversationsCache.length) {
+      // Desktop keeps two-pane UX with first chat open; mobile stays on the list.
+      if (companyConversationsCache.length && !isCompanyMessengerMobile()) {
         await selectCompanyConversation(companyConversationsCache[0].id);
       }
     } catch (error) {
@@ -1384,6 +1419,7 @@
   }
 
   function closeCompanyMessages() {
+    showCompanyMessengerList();
     closeModal(companyMessagesModal);
   }
 
@@ -2359,6 +2395,7 @@
 
         if (Number(activeCompanyConversationId) === Number(conversationId)) {
           activeCompanyConversationId = null;
+          showCompanyMessengerList();
           if (companyThreadHeader) companyThreadHeader.textContent = 'Select a conversation';
           if (companyThreadMessages) {
             companyThreadMessages.innerHTML = '<p class="company-side-empty">Choose a worker chat to view messages.</p>';
@@ -2411,6 +2448,20 @@
 
   closeCompanyNotificationsBtn?.addEventListener('click', closeCompanyNotifications);
   closeCompanyMessagesBtn?.addEventListener('click', closeCompanyMessages);
+  companyThreadBackBtn?.addEventListener('click', showCompanyMessengerList);
+  window.addEventListener('resize', () => {
+    if (!companyMessagesModal?.classList.contains('open')) return;
+    if (!isCompanyMessengerMobile()) {
+      // Desktop always shows both panes; keep back button hidden.
+      if (companyThreadBackBtn) companyThreadBackBtn.hidden = true;
+      companyMessagesLayout?.classList.remove('is-thread-open');
+      if (!activeCompanyConversationId && companyConversationsCache.length) {
+        selectCompanyConversation(companyConversationsCache[0].id);
+      }
+      return;
+    }
+    setCompanyMessengerThreadOpen(Boolean(activeCompanyConversationId));
+  });
   closeContactsJournalBtn?.addEventListener('click', () => closeModal(contactsJournalModal));
 
   [closeContactMessageModalBtn, cancelContactMessageBtn].forEach((button) => {
@@ -2492,6 +2543,10 @@
       closeCompanyNotifications();
     }
     if (event.key === 'Escape' && companyMessagesModal?.classList.contains('open')) {
+      if (isCompanyMessengerMobile() && companyMessagesLayout?.classList.contains('is-thread-open')) {
+        showCompanyMessengerList();
+        return;
+      }
       closeCompanyMessages();
     }
     if (event.key === 'Escape' && contactsJournalModal?.classList.contains('open')) {

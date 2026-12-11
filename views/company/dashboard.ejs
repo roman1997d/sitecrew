@@ -444,13 +444,25 @@
         <button type="button" id="closeCompanyMessages" aria-label="Close"><i class="bi bi-x-lg"></i></button>
       </div>
 
-      <div class="company-messages-layout">
+      <div class="company-messages-layout" id="companyMessagesLayout">
         <div class="company-conversation-list" id="companyConversationList">
           <p class="company-side-empty">Loading conversations...</p>
         </div>
 
         <div class="company-thread-panel">
-          <div class="company-thread-header" id="companyThreadHeader">Select a conversation</div>
+          <div class="company-thread-header">
+            <button
+              type="button"
+              class="company-thread-back"
+              id="companyThreadBackBtn"
+              aria-label="Back to conversations"
+              hidden
+            >
+              <i class="bi bi-chevron-left" aria-hidden="true"></i>
+              <span>Chats</span>
+            </button>
+            <span id="companyThreadHeader">Select a conversation</span>
+          </div>
           <div class="company-thread-messages" id="companyThreadMessages">
             <p class="company-side-empty">Choose a worker chat to view messages.</p>
           </div>
