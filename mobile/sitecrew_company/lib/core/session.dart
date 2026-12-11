@@ -279,17 +279,56 @@ class CompanySession extends ChangeNotifier {
   }
 
   Future<void> invite(Person person, SiteJob job) async {
+    if (desk == null) return;
     if (!job.isOpen) {
       flash('That job is not open.');
       return;
     }
+
+    var applicationId = 'local-${person.workerId}-${job.id}';
     if (!preview) {
       final workerId = int.tryParse(person.workerId);
       if (workerId == null) {
         flash('This profile cannot be invited yet.');
         return;
       }
-      await api.post('/api/jobs/${job.id}/invite', body: {'workerId': workerId});
+      final data = await api.post('/api/jobs/${job.id}/invite', body: {'workerId': workerId});
+      final application = asMap(data['application']);
+      if (asString(application['status']) == 'accepted') {
+        flash('${person.name} is already on that job.');
+        return;
+      }
+      applicationId = asString(application['id'], fallback: applicationId);
+    }
+
+    final current = desk;
+    if (current == null) return;
+    final alreadyWaiting = current.waiting.any((item) => item.workerId == person.workerId && item.jobId == job.id);
+    if (!alreadyWaiting) {
+      desk = current.copyWith(
+        waiting: [
+          Person(
+            id: applicationId,
+            workerId: person.workerId,
+            name: person.name,
+            trade: person.trade,
+            place: person.place,
+            jobId: job.id,
+            jobTitle: job.title,
+            availability: person.availability,
+            score: person.score,
+            photo: person.photo,
+            leader: false,
+            status: 'pending',
+          ),
+          ...current.waiting,
+        ],
+        jobs: current.jobs.map((item) {
+          if (item.id != job.id) return item;
+          return item.copyWith(applicants: item.applicants + 1);
+        }).toList(),
+      );
+      notifyListeners();
     }
     flash('Offer sent to ${person.name}.');
   }

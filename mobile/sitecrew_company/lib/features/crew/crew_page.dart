@@ -196,7 +196,10 @@ class _CrewPageState extends State<CrewPage> {
                     icon: Icons.person_add_alt_rounded,
                     label: 'Invite',
                     filled: true,
-                    onTap: () => showInviteSheet(context, person),
+                    onTap: () async {
+                      final sent = await showInviteSheet(context, person);
+                      if (sent && mounted) widget.onTab(0);
+                    },
                   ),
                   const SizedBox(width: 6),
                   _FindAction(

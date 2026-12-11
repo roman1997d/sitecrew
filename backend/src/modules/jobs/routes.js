@@ -554,6 +554,19 @@ router.post('/:id/invite', requireAuth, requireRole('company'), validate(inviteS
     return res.status(404).json({ error: 'Worker not found' });
   }
 
+  const application = await pool.query(
+    `INSERT INTO applications (job_id, worker_id, cover_note, status)
+     VALUES ($1, $2, $3, 'pending')
+     ON CONFLICT (job_id, worker_id) DO UPDATE SET
+       status = CASE
+         WHEN applications.status = 'accepted' THEN applications.status
+         ELSE 'pending'
+       END,
+       updated_at = CURRENT_TIMESTAMP
+     RETURNING *`,
+    [req.params.id, req.validated.body.workerId, 'Invited by the company']
+  );
+
   const notification = await pool.query(
     `INSERT INTO notifications (user_id, type, title, body, related_type, related_id)
      VALUES ($1, 'job_offer', $2, $3, 'job', $4)
@@ -574,7 +587,10 @@ router.post('/:id/invite', requireAuth, requireRole('company'), validate(inviteS
     intro: `${job.rows[0].company_name} invited you to a job on SiteCrew.`,
   });
 
-  res.status(201).json({ notification: notification.rows[0] });
+  res.status(201).json({
+    notification: notification.rows[0],
+    application: application.rows[0],
+  });
 }));
 
 router.get('/:id/applications', requireAuth, requireRole('company', 'admin'), asyncHandler(async (req, res) => {
