@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/parsing.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fullscreen_gallery.dart';
 import '../jobs/company_screen.dart';
 import 'edit_profile_screen.dart';
 import 'saved_posts_screen.dart';
@@ -26,6 +28,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<FollowRow> _following = const [];
   List<FollowRow> _followers = const [];
   String? _workingAt;
+  var _savingStatus = false;
 
   @override
   void didChangeDependencies() {
@@ -53,30 +56,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (_) {}
   }
 
-  Future<void> _changeStatus() async {
-    const options = ['Available Now', 'Available Soon', 'Busy'];
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final option in options)
-              ListTile(
-                leading: Icon(Icons.circle, color: availabilityColor(option), size: 14),
-                title: Text(option),
-                onTap: () => Navigator.pop(context, option),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null || !mounted) return;
+  Future<void> _setStatus(String status) async {
+    if (_savingStatus || status == _session.profile?.availability) return;
+    setState(() => _savingStatus = true);
     try {
-      await _session.setAvailability(selected);
+      await _session.setAvailability(status);
     } catch (error) {
       if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _savingStatus = false);
     }
   }
 
@@ -148,9 +136,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   children: [
                     GestureDetector(
-                      onTap: _changePhoto,
+                      onTap: () {
+                        final photo = resolveMediaUrl(profile.photo);
+                        if (photo == null) {
+                          _changePhoto();
+                          return;
+                        }
+                        openFullscreenImages(context, [photo]);
+                      },
                       child: CrewAvatar(name: profile.fullName, url: profile.photo, radius: 40, verified: profile.verified),
                     ),
+                    TextButton(onPressed: _changePhoto, child: const Text('Change photo')),
                     const SizedBox(height: 10),
                     Text(profile.fullName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                     Text(profile.tradeLabel, style: const TextStyle(color: AppColors.muted)),
@@ -161,11 +157,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text('Expected rate ${profile.expectedRate}'),
                       ),
-                    const SizedBox(height: 10),
-                    StatusPill(label: profile.availability, color: availabilityColor(profile.availability)),
+                    const SizedBox(height: 12),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Availability', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final status in const ['Available Now', 'Available Soon', 'Busy'])
+                          ChoiceChip(
+                            label: Text(status),
+                            selected: profile.availability == status,
+                            selectedColor: availabilityColor(status).withValues(alpha: 0.22),
+                            avatar: Icon(Icons.circle, size: 12, color: availabilityColor(status)),
+                            onSelected: _savingStatus ? null : (_) => _setStatus(status),
+                          ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     Text(_workingAt == null ? 'Self employed' : 'Working at $_workingAt'),
-                    TextButton(onPressed: _changeStatus, child: const Text('Change status')),
                   ],
                 ),
               ),

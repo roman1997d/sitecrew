@@ -8,6 +8,7 @@ import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/post_card.dart';
 import '../jobs/company_screen.dart';
+import '../jobs/find_work_screen.dart';
 import '../profile/worker_screen.dart';
 import '../search/search_screen.dart';
 import '../shell/home_shell.dart';
@@ -223,8 +224,8 @@ class _FeedScreenState extends State<FeedScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
                       SliverToBoxAdapter(child: _storyRow()),
+                      SliverToBoxAdapter(child: _findJobsButton()),
                       if (_rates.isNotEmpty) SliverToBoxAdapter(child: _rateCard()),
-                      SliverToBoxAdapter(child: _findJobBanner()),
                       if (_posts.isEmpty)
                         const SliverFillRemaining(
                           hasScrollBody: false,
@@ -349,30 +350,42 @@ class _FeedScreenState extends State<FeedScreen> {
     );
   }
 
-  Widget _findJobBanner() {
+  Widget _findJobsButton() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Material(
-        color: AppColors.navy,
+        color: Colors.white,
+        elevation: 0,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => ShellScope.of(context).go(1),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const FindWorkScreen()),
+          ),
           child: const Padding(
-            padding: EdgeInsets.all(16),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
+                CircleAvatar(
+                  backgroundColor: AppColors.blue,
+                  child: Icon(Icons.search, color: Colors.white),
+                ),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Ready for your next site?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-                      SizedBox(height: 4),
-                      Text('Browse open jobs matched to your trade.', style: TextStyle(color: Colors.white70)),
+                      Text('Find Jobs', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                      SizedBox(height: 2),
+                      Text(
+                        'Search by trade, city or company',
+                        style: TextStyle(color: AppColors.muted, fontSize: 13),
+                      ),
                     ],
                   ),
                 ),
-                Icon(Icons.arrow_forward, color: AppColors.orange),
+                Icon(Icons.chevron_right, color: AppColors.navy),
               ],
             ),
           ),

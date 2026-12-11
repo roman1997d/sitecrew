@@ -38,8 +38,7 @@ class _StoryViewerState extends State<StoryViewer> {
   }
 
   void _go(int next) {
-    if (next < 0) return;
-    if (next >= widget.stories.length) {
+    if (next < 0 || next >= widget.stories.length) {
       Navigator.pop(context);
       return;
     }
@@ -71,11 +70,24 @@ class _StoryViewerState extends State<StoryViewer> {
             },
           ),
           Positioned.fill(
-            child: Row(
-              children: [
-                Expanded(child: GestureDetector(onTap: () => _go(_index - 1))),
-                Expanded(child: GestureDetector(onTap: () => _go(_index + 1))),
-              ],
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (details) {
+                final width = MediaQuery.sizeOf(context).width;
+                if (details.globalPosition.dx < width / 2) {
+                  _go(_index - 1);
+                } else {
+                  _go(_index + 1);
+                }
+              },
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity > 250) {
+                  _go(_index - 1);
+                } else if (velocity < -250) {
+                  _go(_index + 1);
+                }
+              },
             ),
           ),
           SafeArea(

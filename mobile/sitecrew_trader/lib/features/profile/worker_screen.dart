@@ -7,6 +7,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fullscreen_gallery.dart';
 import '../messages/thread_screen.dart';
 
 class WorkerScreen extends StatefulWidget {
@@ -112,7 +113,13 @@ class _WorkerScreenState extends State<WorkerScreen> {
                   children: [
                     Row(
                       children: [
-                        CrewAvatar(name: profile.fullName, url: profile.photo, radius: 32, verified: profile.verified),
+                        GestureDetector(
+                          onTap: () {
+                            final photo = resolveMediaUrl(profile.photo);
+                            if (photo != null) openFullscreenImages(context, [photo]);
+                          },
+                          child: CrewAvatar(name: profile.fullName, url: profile.photo, radius: 32, verified: profile.verified),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -158,14 +165,17 @@ class _WorkerScreenState extends State<WorkerScreen> {
                       if (post.mediaUrls.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              resolveMedia(post.mediaUrls.first),
-                              height: 160,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          child: GestureDetector(
+                            onTap: () => openFullscreenImages(context, post.mediaUrls),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                resolveMedia(post.mediaUrls.first),
+                                height: 160,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                         ),

@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import 'common.dart';
+import 'fullscreen_gallery.dart';
 
 class PostCard extends StatelessWidget {
   const PostCard({
@@ -85,25 +86,7 @@ class PostCard extends StatelessWidget {
             ],
             if (images.isNotEmpty) ...[
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  height: 220,
-                  child: PageView(
-                    children: [
-                      for (final url in images)
-                        Image.network(
-                          resolveMediaUrl(url)!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const ColoredBox(
-                            color: Color(0xFFE2E8F0),
-                            child: Center(child: Icon(Icons.broken_image_outlined)),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+              _PostImages(urls: images),
             ],
             if (hasVideo)
               const Padding(
@@ -135,6 +118,46 @@ class PostCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PostImages extends StatefulWidget {
+  const _PostImages({required this.urls});
+
+  final List<String> urls;
+
+  @override
+  State<_PostImages> createState() => _PostImagesState();
+}
+
+class _PostImagesState extends State<_PostImages> {
+  var _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => openFullscreenImages(context, widget.urls, initialIndex: _index),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          height: 220,
+          child: PageView.builder(
+            itemCount: widget.urls.length,
+            onPageChanged: (index) => _index = index,
+            itemBuilder: (context, index) {
+              return Image.network(
+                resolveMediaUrl(widget.urls[index])!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const ColoredBox(
+                  color: Color(0xFFE2E8F0),
+                  child: Center(child: Icon(Icons.broken_image_outlined)),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

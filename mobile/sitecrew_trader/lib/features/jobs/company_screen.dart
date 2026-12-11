@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../widgets/apply_sheet.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fullscreen_gallery.dart';
 import '../messages/thread_screen.dart';
 
 class CompanyScreen extends StatefulWidget {
@@ -165,7 +166,13 @@ class _CompanyScreenState extends State<CompanyScreen> {
                   children: [
                     Row(
                       children: [
-                        CrewAvatar(name: company.name, url: company.logo, radius: 32, verified: company.verified),
+                        GestureDetector(
+                          onTap: () {
+                            final logo = company.logo;
+                            if (logo != null && logo.isNotEmpty) openFullscreenImages(context, [logo]);
+                          },
+                          child: CrewAvatar(name: company.name, url: company.logo, radius: 32, verified: company.verified),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
